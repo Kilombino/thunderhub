@@ -17,13 +17,25 @@ export class BitcoinResolver {
   @Query(() => String)
   async getBitcoinPrice() {
     try {
-      const response = await this.fetchService.fetchWithProxy(
-        this.configService.get('urls.ticker')
-      );
-      const json = (await response.json()) as any;
-
-      // Neoxa quotes against USDC, taken as USD. The client expects blockchain.info's shape.
-      const last = json?.ticker?.lastPrice;
+      // NonKYC quotes against USDT, Neoxa against USDC, both taken as USD. The client
+      // expects blockchain.info's shape.
+      let last = NaN;
+      try {
+        const response = await this.fetchService.fetchWithProxy(
+          this.configService.get('urls.ticker')
+        );
+        const json = (await response.json()) as any;
+        last = parseFloat(json?.last_price);
+      } catch (error: any) {
+        this.logger.warn('NonKYC ticker failed, trying Neoxa', { error });
+      }
+      if (!(last > 0) || !isFinite(last)) {
+        const response = await this.fetchService.fetchWithProxy(
+          this.configService.get('urls.tickerFallback')
+        );
+        const json = (await response.json()) as any;
+        last = json?.ticker?.lastPrice;
+      }
       if (typeof last !== 'number' || !(last > 0)) {
         throw new Error('No BTCB2 price in the ticker');
       }
