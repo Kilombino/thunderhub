@@ -23,6 +23,7 @@ type Urls = {
   mempool: string;
   blockstream: string;
   ticker: string;
+  tickerLegacy: string;
   tickerFallback: string;
   fees: string;
   blockHeight: string;
@@ -178,10 +179,12 @@ export default (): ConfigType => {
     blockstream: 'https://mempool.kilombino.com',
     fees: `${mempool}/api/v1/fees/recommended`,
     blockHeight: `${mempool}/api/blocks/tip/height`,
-    // XBT fork: the price of BTC on the BLAKE2b chain (BTCB2), from NonKYC's BTCB2/USDT, with
+    // XBT fork: the price of BTC on the BLAKE2b chain, from NonKYC's XBT/USDT (renamed from
+    // BTCB2/USDT on 1 Dec 2026, same market; the old symbol is kept in case they revert), with
     // Neoxa's BTCB2/USDC only as a fallback (Neoxa is winding down). blockchain.info prices
     // the SHA-256 chain, which is a different coin. NonKYC refuses Tor exits.
-    ticker: 'https://api.nonkyc.io/api/v2/ticker/BTCB2_USDT',
+    ticker: 'https://api.nonkyc.io/api/v2/ticker/XBT_USDT',
+    tickerLegacy: 'https://api.nonkyc.io/api/v2/ticker/BTCB2_USDT',
     tickerFallback: 'https://neoxa.exchange/api/exchange/ticker/BTCB2_USDC',
     github: 'https://api.github.com/repos/apotdevin/thunderhub/releases/latest',
     boltz: 'https://api.boltz.exchange',

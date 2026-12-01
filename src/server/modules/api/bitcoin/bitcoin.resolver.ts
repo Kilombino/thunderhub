@@ -20,14 +20,17 @@ export class BitcoinResolver {
       // NonKYC quotes against USDT, Neoxa against USDC, both taken as USD. The client
       // expects blockchain.info's shape.
       let last = NaN;
-      try {
-        const response = await this.fetchService.fetchWithProxy(
-          this.configService.get('urls.ticker')
-        );
-        const json = (await response.json()) as any;
-        last = parseFloat(json?.last_price);
-      } catch (error: any) {
-        this.logger.warn('NonKYC ticker failed, trying Neoxa', { error });
+      for (const key of ['urls.ticker', 'urls.tickerLegacy']) {
+        try {
+          const response = await this.fetchService.fetchWithProxy(
+            this.configService.get(key)
+          );
+          const json = (await response.json()) as any;
+          last = parseFloat(json?.last_price);
+        } catch (error: any) {
+          this.logger.warn(`NonKYC ticker failed (${key})`, { error });
+        }
+        if (last > 0 && isFinite(last)) break;
       }
       if (!(last > 0) || !isFinite(last)) {
         const response = await this.fetchService.fetchWithProxy(
