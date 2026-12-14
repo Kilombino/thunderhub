@@ -3,17 +3,16 @@ import type { PartialMessages } from '../../index';
 export const automation: PartialMessages['automation'] = {
   title: 'Automatización',
   intro:
-    'Comisiones según el saldo, rebalanceo con presupuesto, sugerencias de canales y canales flojos, al estilo de CLBOSS y charge-lnd. Todo viene apagado y empieza en simulación: solo apunta lo que haría.',
+    'Comisiones según el saldo, rebalanceo con presupuesto, sugerencias de canales y canales flojos, al estilo de CLBOSS, charge-lnd y LNDg. Todo viene apagado y en modo simulación: solo anota lo que haría.',
   unavailable: 'La automatización necesita una base de datos (DB_SQLITE_PATH).',
-  simulate: 'Simulación',
-  simulateHelp:
-    'Activada: no se cambia, paga ni abre nada; cada acción solo se apunta en el registro. Desactivada: los módulos encendidos actúan de verdad.',
-  simulateOffWarning:
-    'La simulación está desactivada: los módulos que enciendas cambiarán comisiones, pagarán rebalanceos o abrirán canales de verdad.',
+  simulate: 'Modo simulación',
+  simulateOn:
+    'Solo prueba: no cambia comisiones, no paga y no abre canales. Cada acción se anota en el registro para que veas qué haría.',
+  simulateOff: 'Los módulos que tengas encendidos actúan de verdad en tu nodo.',
   save: 'Guardar',
   saved: 'Ajustes de automatización guardados',
   reload: 'Actualizar',
-  simulateNow: 'Simular ahora',
+  simulateNow: 'Probar ahora (sin tocar nada)',
   simulated: '{count} acciones simuladas: míralas en el registro',
   lastRun: 'Última ejecución: {time}',
   never: 'nunca',
@@ -114,7 +113,7 @@ export const automation: PartialMessages['automation'] = {
       missing: 'canal no encontrado',
     },
     title: 'Rebalanceo automático',
-    help: 'Mueve sats de los canales con demasiado de tu lado a los que tienen muy poco, con un pago a ti mismo. Nunca paga más de lo que gana el canal destino por sat, ni pasa del presupuesto diario.',
+    help: 'Mueve sats hacia los canales que lo necesitan con un pago a ti mismo, sin pasar del límite de comisión ni del presupuesto diario.',
     interval: 'Cada (minutos)',
     low: 'Bajo (%)',
     high: 'Alto (%)',

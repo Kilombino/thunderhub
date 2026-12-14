@@ -1345,13 +1345,14 @@ export const Automation = () => {
             <FlaskConical size={16} />
             {t('automation.simulate')}
           </label>
-          <p className="text-xs text-muted-foreground">
-            {t('automation.simulateHelp')}
-          </p>
-          {!cfg.simulate && (
+          {cfg.simulate ? (
+            <p className="text-xs text-muted-foreground">
+              {t('automation.simulateOn')}
+            </p>
+          ) : (
             <div className="flex items-start gap-2 rounded border border-destructive/40 p-2 text-xs text-destructive">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-              {t('automation.simulateOffWarning')}
+              {t('automation.simulateOff')}
             </div>
           )}
           <p className="text-xs text-muted-foreground">

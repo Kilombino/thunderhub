@@ -1,17 +1,16 @@
 export const automation = {
   title: 'Automation',
   intro:
-    'Fees by balance, rebalancing within a budget, channel suggestions and idle channels, in the spirit of CLBOSS and charge-lnd. Everything is off by default and starts in simulation: it only logs what it would do.',
+    'Fees by balance, rebalancing within a budget, channel suggestions and idle channels, in the spirit of CLBOSS, charge-lnd and LNDg. Everything is off by default and in simulation mode: it only logs what it would do.',
   unavailable: 'Automation needs a database (DB_SQLITE_PATH).',
-  simulate: 'Simulation',
-  simulateHelp:
-    'On: nothing is changed, paid or opened; every action is only logged. Off: the modules that are on act for real.',
-  simulateOffWarning:
-    'Simulation is off: the modules you switch on will change fees, pay rebalances or open channels for real.',
+  simulate: 'Simulation mode',
+  simulateOn:
+    'Test only: no fee is changed, nothing is paid and no channel is opened. Every action is written to the log so you can see what it would do.',
+  simulateOff: 'The modules you have switched on act for real on your node.',
   save: 'Save',
   saved: 'Automation settings saved',
   reload: 'Refresh',
-  simulateNow: 'Simulate now',
+  simulateNow: 'Try now (changes nothing)',
   simulated: '{count} actions simulated: see the log',
   lastRun: 'Last run: {time}',
   never: 'never',
@@ -112,7 +111,7 @@ export const automation = {
       missing: 'channel not found',
     },
     title: 'Automatic rebalancing',
-    help: 'Moves sats from channels with too much on your side to channels with too little, with a payment to yourself. It never pays more than the target channel earns per sat, nor beyond the daily budget.',
+    help: 'Moves sats to the channels that need them with a payment to yourself, within the fee limit and the daily budget.',
     interval: 'Every (minutes)',
     low: 'Low (%)',
     high: 'High (%)',
