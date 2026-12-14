@@ -198,6 +198,9 @@ type ChainTransaction {
   is_confirmed: Boolean!
   is_outgoing: Boolean!
   output_addresses: [String!]!
+
+  """Splice transactions: peer, who started it and the amounts"""
+  splice: SpliceTxDetails
   tokens: Float!
   transaction: String
 
@@ -967,6 +970,7 @@ type PendingChainTransaction {
 
   """Why RBF is not offered"""
   rbf_refusal: String
+  splice: SpliceTxDetails
 
   """Net change to the wallet, sats"""
   tokens: Float!
@@ -1283,6 +1287,11 @@ type SpliceHistoryEntry {
   """local, remote, both or unknown"""
   initiator: String
 
+  """
+  The initiator was deduced: wallet inputs or outputs mean this node started it
+  """
+  initiator_inferred: Boolean!
+
   """The wallet labelled it as its own splice"""
   labeled: Boolean!
 
@@ -1343,6 +1352,33 @@ type SpliceStatus {
   Whether splicing is on in this node (protocol.splice, feature bit 62/63)
   """
   node_enabled: Boolean!
+}
+
+type SpliceTxDetails {
+  confirmations: Int
+  fee: Float
+
+  """local, remote, both or unknown"""
+  initiator: String!
+
+  """Change to this node balance in the channel, sats"""
+  local_delta: Float!
+
+  """The part of the fee this node pays"""
+  our_fee: Float
+  partner_public_key: String!
+
+  """alias, name, kilowallet or private"""
+  peer_kind: String!
+
+  """Alias, name from PEER_LABELS_FILE, or the key start"""
+  peer_label: String!
+
+  """Change to the peer balance in the channel, sats"""
+  remote_delta: Float!
+
+  """pending, locked or the outcome LND gives"""
+  state: String!
 }
 
 type SuperMacaroon {

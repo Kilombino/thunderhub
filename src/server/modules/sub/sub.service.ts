@@ -17,6 +17,7 @@ import { UserConfigService } from '../api/userConfig/userConfig.service';
 import { getNetwork } from 'src/server/utils/network';
 import { ProviderRegistryService } from '../node/provider-registry.service';
 import { TelegramAlertsService } from '../api/telegramAlerts/telegramAlerts.service';
+import { SpliceService } from '../api/splice/splice.service';
 
 const restartSubscriptionTimeMs = 1000 * 30;
 const maxRestartTimeMs = 1000 * 60 * 5;
@@ -41,11 +42,31 @@ export class SubService implements OnApplicationBootstrap {
     private nodeService: NodeService,
     private userConfigService: UserConfigService,
     private telegramAlerts: TelegramAlertsService,
+    private spliceService: SpliceService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
   /** To the browser (SSE) and, when set up in Settings, to Telegram. */
   private emit(node: any, event: string, data: any) {
+    // Splices: who and how much, from LND's channel list (the transaction
+    // alone says 0 sats for a splice the wallet has no output in).
+    if (
+      event === 'chain_transaction' &&
+      /^splice:/.test(data?.description || '')
+    ) {
+      this.spliceService
+        .spliceDetails(node.id)
+        .then(map => map.get(data.id))
+        .catch(() => undefined)
+        .then(splice =>
+          this.send(node, event, splice ? { ...data, splice } : data)
+        );
+      return;
+    }
+    this.send(node, event, data);
+  }
+
+  private send(node: any, event: string, data: any) {
     this.sseService.emit(node.id, event, data);
     if (node.pubkey) {
       this.telegramAlerts.handle(node.pubkey, node.connection, event, data);

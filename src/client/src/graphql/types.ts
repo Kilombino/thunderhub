@@ -223,6 +223,8 @@ export type ChainTransaction = {
   is_confirmed: Scalars['Boolean']['output'];
   is_outgoing: Scalars['Boolean']['output'];
   output_addresses: Array<Scalars['String']['output']>;
+  /** Splice transactions: peer, who started it and the amounts */
+  splice?: Maybe<SpliceTxDetails>;
   tokens: Scalars['Float']['output'];
   transaction?: Maybe<Scalars['String']['output']>;
   /** Virtual size of the transaction */
@@ -1206,6 +1208,7 @@ export type PendingChainTransaction = {
   min_rbf_rate?: Maybe<Scalars['Float']['output']>;
   /** Why RBF is not offered */
   rbf_refusal?: Maybe<Scalars['String']['output']>;
+  splice?: Maybe<SpliceTxDetails>;
   /** Net change to the wallet, sats */
   tokens: Scalars['Float']['output'];
   vsize?: Maybe<Scalars['Int']['output']>;
@@ -1610,6 +1613,8 @@ export type SpliceHistoryEntry = {
   fee?: Maybe<Scalars['Float']['output']>;
   /** local, remote, both or unknown */
   initiator?: Maybe<Scalars['String']['output']>;
+  /** The initiator was deduced: wallet inputs or outputs mean this node started it */
+  initiator_inferred: Scalars['Boolean']['output'];
   /** The wallet labelled it as its own splice */
   labeled: Scalars['Boolean']['output'];
   /** Block time, ISO 8601 */
@@ -1655,6 +1660,27 @@ export type SpliceStatus = {
   channels: Array<SpliceChannelInfo>;
   /** Whether splicing is on in this node (protocol.splice, feature bit 62/63) */
   node_enabled: Scalars['Boolean']['output'];
+};
+
+export type SpliceTxDetails = {
+  __typename?: 'SpliceTxDetails';
+  confirmations?: Maybe<Scalars['Int']['output']>;
+  fee?: Maybe<Scalars['Float']['output']>;
+  /** local, remote, both or unknown */
+  initiator: Scalars['String']['output'];
+  /** Change to this node balance in the channel, sats */
+  local_delta: Scalars['Float']['output'];
+  /** The part of the fee this node pays */
+  our_fee?: Maybe<Scalars['Float']['output']>;
+  partner_public_key: Scalars['String']['output'];
+  /** alias, name, kilowallet or private */
+  peer_kind: Scalars['String']['output'];
+  /** Alias, name from PEER_LABELS_FILE, or the key start */
+  peer_label: Scalars['String']['output'];
+  /** Change to the peer balance in the channel, sats */
+  remote_delta: Scalars['Float']['output'];
+  /** pending, locked or the outcome LND gives */
+  state: Scalars['String']['output'];
 };
 
 export type SuperMacaroon = {

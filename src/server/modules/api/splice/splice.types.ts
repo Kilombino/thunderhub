@@ -229,6 +229,11 @@ export class SpliceHistoryEntry {
   vsize?: number;
   @Field({ nullable: true, description: 'local, remote, both or unknown' })
   initiator?: string;
+  @Field({
+    description:
+      'The initiator was deduced: wallet inputs or outputs mean this node started it',
+  })
+  initiator_inferred: boolean;
   @Field({ description: 'The wallet labelled it as its own splice' })
   labeled: boolean;
   @Field({ description: 'The funding output was guessed by script type' })
@@ -257,4 +262,28 @@ export class SpliceHistoryChannel {
   original_capacity?: number;
   @Field(() => [SpliceHistoryEntry])
   splices: SpliceHistoryEntry[];
+}
+
+@ObjectType()
+export class SpliceTxDetails {
+  @Field()
+  partner_public_key: string;
+  @Field({ description: 'Alias, name from PEER_LABELS_FILE, or the key start' })
+  peer_label: string;
+  @Field({ description: 'alias, name, kilowallet or private' })
+  peer_kind: string;
+  @Field({ description: 'local, remote, both or unknown' })
+  initiator: string;
+  @Field({ description: 'Change to this node balance in the channel, sats' })
+  local_delta: number;
+  @Field({ description: 'Change to the peer balance in the channel, sats' })
+  remote_delta: number;
+  @Field({ nullable: true })
+  fee?: number;
+  @Field({ nullable: true, description: 'The part of the fee this node pays' })
+  our_fee?: number;
+  @Field({ description: 'pending, locked or the outcome LND gives' })
+  state: string;
+  @Field(() => Int, { nullable: true })
+  confirmations?: number;
 }

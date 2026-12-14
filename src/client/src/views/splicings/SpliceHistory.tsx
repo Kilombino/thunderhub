@@ -144,6 +144,14 @@ const ChannelSplices = ({ channel }: { channel: Channel }) => {
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
                     {t(`splicings.by.${initiatorKey(s.initiator)}` as any)}
+                    {s.initiator_inferred && (
+                      <span
+                        className="ml-1 text-[10px] text-muted-foreground"
+                        title={t('splicings.inferredHelp')}
+                      >
+                        ({t('splicings.inferred')})
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
                     {getTransactionLink(s.txid)}

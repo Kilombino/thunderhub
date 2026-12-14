@@ -13,7 +13,7 @@ import {
   getTransactionLink,
 } from '../../../components/generic/helpers';
 import { Price } from '../../../components/price/Price';
-import { ArrowDown, ArrowUp, ArrowUpDown, Rocket } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Rocket, Scaling } from 'lucide-react';
 import { useChartColors } from '../../../lib/chart-colors';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useTranslation } from '@/i18n';
 import { CpfpDialog } from './CpfpDialog';
+import { SpliceCell } from '../spliceText';
 
 type ChainTx = GetChainTransactionsQuery['getChainTransactions'][number];
 
@@ -41,7 +42,11 @@ export const ChainTransactions = () => {
 
     return channelData.map(c => ({
       ...c,
-      transaction_type: c.fee !== null ? 'Sent' : 'Received',
+      transaction_type: c.splice
+        ? 'Splice'
+        : c.fee !== null
+          ? 'Sent'
+          : 'Received',
     }));
   }, [data]);
 
@@ -53,7 +58,9 @@ export const ChainTransactions = () => {
         accessorKey: 'transaction_type',
         cell: ({ row }: any) => (
           <div className="whitespace-nowrap">
-            {row.original.transaction_type === 'Sent' ? (
+            {row.original.transaction_type === 'Splice' ? (
+              <Scaling size={16} />
+            ) : row.original.transaction_type === 'Sent' ? (
               <ArrowUp color={chartColors.red} size={16} />
             ) : (
               <ArrowDown color={chartColors.green} size={16} />
@@ -77,11 +84,14 @@ export const ChainTransactions = () => {
         id: 'Sats',
         header: t('chain.transactions.columns.sats'),
         accessorKey: 'tokens',
-        cell: ({ row }: any) => (
-          <div className="whitespace-nowrap font-mono">
-            <Price amount={row.original.tokens} />
-          </div>
-        ),
+        cell: ({ row }: any) =>
+          row.original.splice ? (
+            <SpliceCell splice={row.original.splice} />
+          ) : (
+            <div className="whitespace-nowrap font-mono">
+              <Price amount={row.original.tokens} />
+            </div>
+          ),
       },
       {
         id: 'Fee',

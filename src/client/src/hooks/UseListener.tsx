@@ -9,6 +9,7 @@ import { useNodeDetails } from './UseNodeDetails';
 import { useSse, useSseEvent } from './useSse';
 import toast from 'react-hot-toast';
 import { t } from '@/i18n';
+import { spliceAmounts, spliceBy, splicePeer } from '../views/chain/spliceText';
 
 const refetchTimeMs = 1000 * 1;
 const BALANCE_POLL_MS = 60 * 1000;
@@ -377,6 +378,20 @@ export const useListener = (disabled?: boolean) => {
         'GetPendingChainTransactions',
       ]);
       if (!chain) return;
+      if (/^splice:/.test(message?.description || '')) {
+        const sp = message?.splice;
+        toast(
+          sp
+            ? t('chain.splice.toast', {
+                peer: splicePeer(sp),
+                amounts: spliceAmounts(sp),
+                by: spliceBy(sp),
+              })
+            : t('chain.splice.toastPlain'),
+          { duration: 10_000, icon: '🔀' }
+        );
+        return;
+      }
       if (is_outgoing) {
         if (is_confirmed) {
           toast.success(

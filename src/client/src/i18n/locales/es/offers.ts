@@ -9,8 +9,10 @@ export const offers: PartialMessages['offers'] = {
   descriptionPlaceholder: 'Para qué es',
   amount: 'Importe (sats)',
   amountPlaceholder: 'Vacío: lo elige quien paga',
-  issuer: 'Emisor',
-  issuerPlaceholder: 'A quién se paga (opcional)',
+  issuer: 'Nombre que verá quien te pague (opcional)',
+  issuerPlaceholder: 'p. ej. Kilombino',
+  issuerHelp:
+    'Lo verá quien pague la oferta (el «emisor»). No es el id de tu nodo.',
   label: 'Nota privada',
   labelPlaceholder: 'Solo en este nodo',
   expiry: 'Caduca',

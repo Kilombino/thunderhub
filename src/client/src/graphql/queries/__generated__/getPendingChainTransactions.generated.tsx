@@ -25,6 +25,19 @@ export type GetPendingChainTransactionsQuery = {
     can_cpfp: boolean;
     cpfp_vout?: number | null;
     cpfp_tokens?: number | null;
+    splice?: {
+      __typename?: 'SpliceTxDetails';
+      partner_public_key: string;
+      peer_label: string;
+      peer_kind: string;
+      initiator: string;
+      local_delta: number;
+      remote_delta: number;
+      fee?: number | null;
+      our_fee?: number | null;
+      state: string;
+      confirmations?: number | null;
+    } | null;
   }>;
 };
 
@@ -45,6 +58,18 @@ export const GetPendingChainTransactionsDocument = gql`
       can_cpfp
       cpfp_vout
       cpfp_tokens
+      splice {
+        partner_public_key
+        peer_label
+        peer_kind
+        initiator
+        local_delta
+        remote_delta
+        fee
+        our_fee
+        state
+        confirmations
+      }
     }
   }
 `;

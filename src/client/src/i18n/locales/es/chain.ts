@@ -119,4 +119,16 @@ export const chain: PartialMessages['chain'] = {
     confirm: 'Firmar y emitir',
     done: 'Emitida: {txid}',
   },
+  splice: {
+    peerPrivate: 'nodo privado {key}',
+    localIn: 'los pones tú',
+    localOut: 'los sacas tú',
+    remoteIn: 'los pone el otro',
+    remoteOut: 'los saca el otro',
+    byYou: 'lo iniciaste tú',
+    byPeer: 'lo inició el otro nodo',
+    byBoth: 'lo iniciasteis los dos',
+    toast: 'Splice con {peer}: {amounts} {by}',
+    toastPlain: 'Se ha visto una transacción de splice',
+  },
 };

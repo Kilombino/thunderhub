@@ -57,6 +57,45 @@ export const tokenHint = (token?: string | null) =>
 const sats = (n: number, lang: AlertLanguage) =>
   `${Math.round(n || 0).toLocaleString(lang === 'es' ? 'es-ES' : 'en-US')} sats`;
 
+const signedSats = (n: number, lang: AlertLanguage) =>
+  `${n > 0 ? '+' : '−'}${sats(Math.abs(n), lang)}`;
+
+const SIDE = {
+  es: {
+    localIn: 'los pones tú',
+    localOut: 'los sacas tú',
+    remoteIn: 'los pone el otro nodo',
+    remoteOut: 'los saca el otro nodo',
+  },
+  en: {
+    localIn: 'added by you',
+    localOut: 'taken out by you',
+    remoteIn: 'added by the peer',
+    remoteOut: 'taken out by the peer',
+  },
+};
+
+/** "+110.000.000 sats (los pone el otro nodo)", one part per side that moved. */
+export const spliceAmounts = (
+  localDelta: number,
+  remoteDelta: number,
+  lang: AlertLanguage
+): string => {
+  const side = SIDE[lang];
+  const parts: string[] = [];
+  if (localDelta) {
+    parts.push(
+      `${signedSats(localDelta, lang)} (${localDelta > 0 ? side.localIn : side.localOut})`
+    );
+  }
+  if (remoteDelta) {
+    parts.push(
+      `${signedSats(remoteDelta, lang)} (${remoteDelta > 0 ? side.remoteIn : side.remoteOut})`
+    );
+  }
+  return parts.join(', ');
+};
+
 const T = {
   es: {
     invoice: (a: string, d: string) => `⚡ Cobrado ${a}${d ? `\n📝 ${d}` : ''}`,
@@ -83,6 +122,9 @@ const T = {
     forceRemote: 'forzado por el otro nodo',
     forward: (a: string, f: string) => `🔁 Reenvío de ${a}, ganaste ${f}`,
     test: '✅ ThunderHub: los avisos por Telegram funcionan.',
+    with: 'Canal con',
+    byYou: 'Lo iniciaste tú',
+    byPeer: 'Lo inició el otro nodo',
   },
   en: {
     invoice: (a: string, d: string) =>
@@ -110,6 +152,9 @@ const T = {
     forceRemote: 'force closed by the peer',
     forward: (a: string, f: string) => `🔁 Forwarded ${a}, earned ${f}`,
     test: '✅ ThunderHub: Telegram alerts work.',
+    with: 'Channel with',
+    byYou: 'Started by you',
+    byPeer: 'Started by the peer',
   },
 };
 
@@ -150,12 +195,30 @@ export const formatAlert = (
       const label: string = data?.description || '';
       const confirmed = !!data?.is_confirmed;
       if (label.startsWith('splice:')) {
-        const dir = label.endsWith(':out')
-          ? '-out'
-          : label.endsWith(':in')
+        const sp = data?.splice;
+        const dir = sp
+          ? sp.local_delta + sp.remote_delta >= 0
             ? '-in'
-            : '';
-        return { kind: 'splices', text: t.splice(dir, confirmed) };
+            : '-out'
+          : label.endsWith(':out')
+            ? '-out'
+            : label.endsWith(':in')
+              ? '-in'
+              : '';
+        let text = t.splice(dir, confirmed);
+        if (sp) {
+          const by =
+            sp.initiator === 'local'
+              ? t.byYou
+              : sp.initiator === 'remote'
+                ? t.byPeer
+                : '';
+          text +=
+            `\n${t.with} ${sp.peer_label}: ` +
+            spliceAmounts(sp.local_delta, sp.remote_delta, lang) +
+            (by ? `\n${by}` : '');
+        }
+        return { kind: 'splices', text };
       }
       // Opens and closes are told by the channel events.
       if (/:(open|close)channel/.test(label)) return null;

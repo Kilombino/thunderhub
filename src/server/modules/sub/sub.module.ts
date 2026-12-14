@@ -5,6 +5,7 @@ import { NodeModule } from '../node/node.module';
 import { SseModule } from '../sse/sse.module';
 import { SubService } from './sub.service';
 import { TelegramAlertsModule } from '../api/telegramAlerts/telegramAlerts.module';
+import { SpliceModule } from '../api/splice/splice.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { TelegramAlertsModule } from '../api/telegramAlerts/telegramAlerts.modul
     AccountsModule,
     SseModule,
     TelegramAlertsModule,
+    SpliceModule,
   ],
   providers: [SubService],
 })

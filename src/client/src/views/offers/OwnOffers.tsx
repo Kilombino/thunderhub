@@ -141,6 +141,7 @@ const CreateOfferForm = ({ onCreated }: { onCreated: (o: Offer) => void }) => {
               placeholder={t('offers.issuerPlaceholder')}
               onChange={e => setIssuer(e.target.value)}
             />
+            <span className="font-normal">{t('offers.issuerHelp')}</span>
           </label>
           <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
             {t('offers.label')}

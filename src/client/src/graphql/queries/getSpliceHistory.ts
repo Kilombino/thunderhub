@@ -24,6 +24,7 @@ export const GET_SPLICE_HISTORY = gql`
         fee
         vsize
         initiator
+        initiator_inferred
         labeled
         approximate
       }

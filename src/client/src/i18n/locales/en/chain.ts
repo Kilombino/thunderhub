@@ -117,4 +117,16 @@ export const chain = {
     confirm: 'Sign and broadcast',
     done: 'Broadcast: {txid}',
   },
+  splice: {
+    peerPrivate: 'private node {key}',
+    localIn: 'added by you',
+    localOut: 'taken out by you',
+    remoteIn: 'added by the peer',
+    remoteOut: 'taken out by the peer',
+    byYou: 'started by you',
+    byPeer: 'started by the peer',
+    byBoth: 'started by both',
+    toast: 'Splice with {peer}: {amounts} {by}',
+    toastPlain: 'Splice transaction seen',
+  },
 };

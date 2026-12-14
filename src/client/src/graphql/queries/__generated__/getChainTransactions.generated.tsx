@@ -24,6 +24,20 @@ export type GetChainTransactionsQuery = {
     vsize?: number | null;
     cpfp_vout?: number | null;
     cpfp_tokens?: number | null;
+    description?: string | null;
+    splice?: {
+      __typename?: 'SpliceTxDetails';
+      partner_public_key: string;
+      peer_label: string;
+      peer_kind: string;
+      initiator: string;
+      local_delta: number;
+      remote_delta: number;
+      fee?: number | null;
+      our_fee?: number | null;
+      state: string;
+      confirmations?: number | null;
+    } | null;
   }>;
 };
 
@@ -43,6 +57,19 @@ export const GetChainTransactionsDocument = gql`
       vsize
       cpfp_vout
       cpfp_tokens
+      description
+      splice {
+        partner_public_key
+        peer_label
+        peer_kind
+        initiator
+        local_delta
+        remote_delta
+        fee
+        our_fee
+        state
+        confirmations
+      }
     }
   }
 `;

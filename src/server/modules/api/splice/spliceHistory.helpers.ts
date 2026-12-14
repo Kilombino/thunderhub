@@ -35,6 +35,8 @@ export type HistoryEntry = {
   fee: number | null;
   vsize: number | null;
   initiator: string | null;
+  /** Deduced from wallet inputs/outputs, not told by LND */
+  initiator_inferred?: boolean;
   labeled: boolean;
   approximate: boolean;
 };

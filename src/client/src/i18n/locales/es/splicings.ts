@@ -25,6 +25,9 @@ export const splicings: PartialMessages['splicings'] = {
   out: 'Splice-out',
   unknown: '?',
   unconfirmed: 'Sin confirmar',
+  inferred: 'deducido',
+  inferredHelp:
+    'LND ya no guarda quién lo inició: deducido de la transacción (si hay entradas o salidas de tu cartera, fuiste tú).',
   approximate: 'Salida del canal deducida por el tipo de script',
   closedBy: 'Cerrado por',
   by: {

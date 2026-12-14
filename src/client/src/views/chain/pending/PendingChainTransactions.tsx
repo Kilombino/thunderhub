@@ -18,6 +18,7 @@ import {
 } from '@/graphql/queries/__generated__/getPendingChainTransactions.generated';
 import { getLocale, useTranslation } from '@/i18n';
 import { FeeBumpDialog } from './FeeBumpDialog';
+import { SpliceCell, splicePeer } from '../spliceText';
 
 type PendingTx =
   GetPendingChainTransactionsQuery['getPendingChainTransactions'][number];
@@ -68,6 +69,12 @@ export const PendingChainTransactions = () => {
                 <TableRow key={tx.id}>
                   <TableCell className="whitespace-nowrap text-xs">
                     {t(`chain.pending.kinds.${tx.kind}` as any) || tx.kind}
+                    {tx.splice ? (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        · {splicePeer(tx.splice)}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
                     {t('chain.transactions.ago', {
@@ -75,7 +82,13 @@ export const PendingChainTransactions = () => {
                     })}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right font-mono text-xs">
-                    {tx.tokens.toLocaleString(getLocale())}
+                    {tx.splice ? (
+                      <div className="flex justify-end text-right">
+                        <SpliceCell splice={tx.splice} />
+                      </div>
+                    ) : (
+                      tx.tokens.toLocaleString(getLocale())
+                    )}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right font-mono text-xs">
                     {tx.fee != null ? tx.fee.toLocaleString(getLocale()) : '?'}

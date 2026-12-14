@@ -22,11 +22,16 @@ import { SendToChainAddressOptions } from '../../node/lightning.types';
 import { Logger } from 'winston';
 import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { Inject } from '@nestjs/common';
+import { MempoolService } from '../../mempool/mempool.service';
+import { SpliceService } from '../splice/splice.service';
+import { toWithError } from '../../../utils/async';
 
 @Resolver()
 export class ChainResolver {
   constructor(
     private nodeService: NodeService,
+    private mempoolService: MempoolService,
+    private spliceService: SpliceService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -34,10 +39,14 @@ export class ChainResolver {
   async getChainTransactions(@CurrentUser() { id }: UserId) {
     const transactionList = await this.nodeService.getChainTransactions(id);
 
-    const transactions = sortBy(
-      transactionList.transactions,
-      'created_at'
-    ).reverse();
+    const sorted = sortBy(transactionList.transactions, 'created_at').reverse();
+
+    // XBT fork: LND leaves splices it has no output in at 0 confirmations
+    // for good; the explorer says whether they confirmed. Splices also get
+    // their peer, initiator and amounts from LND's channel list.
+    const transactions = await withChainFacts(sorted, this.mempoolService, () =>
+      this.spliceService.spliceDetails(id)
+    );
 
     const hasUnconfirmed = transactions.some((t: any) => !t.is_confirmed);
     if (!hasUnconfirmed) return transactions;
@@ -217,3 +226,31 @@ export class ChainResolver {
     };
   }
 }
+
+const isSplice = (t: any) => /^splice:/.test(t?.description || '');
+
+/** Real confirmations for unconfirmed and splice transactions, and splice details. */
+export const withChainFacts = async (
+  transactions: any[],
+  mempool: MempoolService,
+  details: () => Promise<Map<string, any>>
+): Promise<any[]> => {
+  const ask = transactions
+    .filter(t => !t.is_confirmed || isSplice(t))
+    .map(t => t.id);
+  const [confs] = await toWithError(mempool.confirmations(ask));
+  const anySplice = transactions.some(isSplice);
+  const [splices] = anySplice ? await toWithError(details()) : [undefined];
+  return transactions.map(t => {
+    const seen = confs?.get(t.id);
+    const splice = isSplice(t) ? splices?.get(t.id) : undefined;
+    if (!seen && !splice) return t;
+    const fixed = { ...t, ...(splice ? { splice } : {}) };
+    if (seen && (!t.is_confirmed || !t.confirmation_count)) {
+      fixed.is_confirmed = true;
+      fixed.confirmation_count = seen.confirmations;
+      fixed.confirmation_height = seen.height;
+    }
+    return fixed;
+  });
+};

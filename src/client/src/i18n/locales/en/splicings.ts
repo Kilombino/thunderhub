@@ -22,6 +22,9 @@ export const splicings = {
   out: 'Splice-out',
   unknown: '?',
   unconfirmed: 'Unconfirmed',
+  inferred: 'deduced',
+  inferredHelp:
+    'LND no longer keeps who started it: deduced from the transaction (wallet inputs or outputs mean you did).',
   approximate: 'Funding output guessed by script type',
   closedBy: 'Closed by',
   by: {

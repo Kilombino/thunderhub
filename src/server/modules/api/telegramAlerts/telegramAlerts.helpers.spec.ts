@@ -79,4 +79,23 @@ describe('telegram alerts', () => {
     expect(a?.text).toContain('cooperativo');
     expect(a?.text).toContain('Peer');
   });
+
+  it('tells a splice with peer, amounts and who started it', () => {
+    const a = formatAlert(
+      'chain_transaction',
+      {
+        description: 'splice:1:in',
+        splice: {
+          peer_label: 'PyBLOCK-Laguz',
+          initiator: 'remote',
+          local_delta: 0,
+          remote_delta: 110000000,
+        },
+      },
+      'es'
+    );
+    expect(a?.text).toContain('PyBLOCK-Laguz');
+    expect(a?.text).toContain('+110.000.000 sats (los pone el otro nodo)');
+    expect(a?.text).toContain('Lo inició el otro nodo');
+  });
 });

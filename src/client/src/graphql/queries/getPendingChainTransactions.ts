@@ -17,6 +17,18 @@ export const GET_PENDING_CHAIN_TRANSACTIONS = gql`
       can_cpfp
       cpfp_vout
       cpfp_tokens
+      splice {
+        partner_public_key
+        peer_label
+        peer_kind
+        initiator
+        local_delta
+        remote_delta
+        fee
+        our_fee
+        state
+        confirmations
+      }
     }
   }
 `;

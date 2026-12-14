@@ -1,4 +1,5 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
+import { SpliceTxDetails } from '../splice/splice.types';
 
 @ObjectType()
 export class Utxo {
@@ -54,6 +55,11 @@ export class ChainTransaction {
   cpfp_vout?: number;
   @Field({ nullable: true })
   cpfp_tokens?: number;
+  @Field(() => SpliceTxDetails, {
+    nullable: true,
+    description: 'Splice transactions: peer, who started it and the amounts',
+  })
+  splice?: SpliceTxDetails;
 }
 
 @ObjectType()

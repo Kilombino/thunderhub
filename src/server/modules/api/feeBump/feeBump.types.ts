@@ -1,4 +1,5 @@
 import { Field, Float, Int, ObjectType } from '@nestjs/graphql';
+import { SpliceTxDetails } from '../splice/splice.types';
 
 @ObjectType()
 export class PendingChainTransaction {
@@ -33,6 +34,8 @@ export class PendingChainTransaction {
   cpfp_vout?: number;
   @Field({ nullable: true })
   cpfp_tokens?: number;
+  @Field(() => SpliceTxDetails, { nullable: true })
+  splice?: SpliceTxDetails;
 }
 
 @ObjectType()

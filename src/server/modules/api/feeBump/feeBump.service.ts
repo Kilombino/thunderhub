@@ -16,6 +16,7 @@ import {
 import { Psbt, Transaction, address as btcAddress } from 'bitcoinjs-lib';
 import { NodeService } from '../../node/node.service';
 import { MempoolService } from '../../mempool/mempool.service';
+import { SpliceService } from '../splice/splice.service';
 import { to } from '../../node/lnd/lnd.helpers';
 import { toWithError } from '../../../utils/async';
 import {
@@ -96,6 +97,7 @@ export class FeeBumpService implements OnModuleDestroy {
   constructor(
     private nodeService: NodeService,
     private mempoolService: MempoolService,
+    private spliceService: SpliceService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -160,7 +162,16 @@ export class FeeBumpService implements OnModuleDestroy {
 
   async listPending(accountId: string): Promise<PendingChainTransaction[]> {
     const { transactions, utxos, rawById } = await this.load(accountId);
-    const pending = transactions.filter(t => !t.is_confirmed);
+    const unconfirmed = transactions.filter(t => !t.is_confirmed);
+    // LND keeps splices without a wallet output at 0 confirmations even
+    // after they confirm: drop what the explorer has in a block.
+    const [confirmed] = await toWithError(
+      this.mempoolService.confirmations(unconfirmed.map(t => t.id))
+    );
+    const pending = unconfirmed.filter(t => !confirmed?.has(t.id));
+    const [splices] = pending.some(t => /^splice:/.test(t.description || ''))
+      ? await toWithError(this.spliceService.spliceDetails(accountId))
+      : [undefined];
 
     const list: PendingChainTransaction[] = [];
     for (const t of pending) {
@@ -194,6 +205,7 @@ export class FeeBumpService implements OnModuleDestroy {
         can_cpfp: own.length > 0 && !!read,
         cpfp_vout: own[0]?.transaction_vout,
         cpfp_tokens: own[0]?.tokens,
+        splice: splices?.get(t.id),
       });
     }
     return list.sort((a, b) => b.created_at.localeCompare(a.created_at));

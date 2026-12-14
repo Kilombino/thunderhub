@@ -16,6 +16,19 @@ export const GET_CHAIN_TRANSACTIONS = gql`
       vsize
       cpfp_vout
       cpfp_tokens
+      description
+      splice {
+        partner_public_key
+        peer_label
+        peer_kind
+        initiator
+        local_delta
+        remote_delta
+        fee
+        our_fee
+        state
+        confirmations
+      }
     }
   }
 `;

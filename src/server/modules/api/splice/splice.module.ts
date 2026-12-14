@@ -7,5 +7,6 @@ import { SpliceService } from './splice.service';
 @Module({
   imports: [NodeModule, MempoolModule],
   providers: [SpliceResolver, SpliceService],
+  exports: [SpliceService],
 })
 export class SpliceModule {}

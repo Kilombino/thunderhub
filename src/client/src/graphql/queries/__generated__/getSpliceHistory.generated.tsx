@@ -33,6 +33,7 @@ export type GetSpliceHistoryQuery = {
       fee?: number | null;
       vsize?: number | null;
       initiator?: string | null;
+      initiator_inferred: boolean;
       labeled: boolean;
       approximate: boolean;
     }>;
@@ -63,6 +64,7 @@ export const GetSpliceHistoryDocument = gql`
         fee
         vsize
         initiator
+        initiator_inferred
         labeled
         approximate
       }

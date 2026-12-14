@@ -6,7 +6,8 @@ import { fromJSON } from '@grpc/proto-loader';
 import { toWithError } from 'src/server/utils/async';
 import { NodeService } from '../../node/node.service';
 import { MempoolService, MempoolTx } from '../../mempool/mempool.service';
-import { getChainTransactions } from 'lightning';
+import { getChainAddresses, getChainTransactions } from 'lightning';
+import { describePeer } from '../../../utils/peerLabels';
 import { chanIdToScid } from './splice.helpers';
 import {
   entryFor,
@@ -30,6 +31,7 @@ import {
   SpliceEstimate,
   SpliceHistoryChannel,
   SpliceInput,
+  SpliceTxDetails,
   SpliceResult,
   SpliceStatus,
 } from './splice.types';
@@ -88,6 +90,10 @@ export class SpliceService {
   private clients = new WeakMap<object, SpliceClient>();
 
   private txCache = new Map<string, MempoolTx>();
+  private detailsCache = new Map<
+    string,
+    { at: number; map: Map<string, SpliceTxDetails> }
+  >();
   private spendCache = new Map<string, string>();
 
   constructor(
@@ -294,13 +300,20 @@ export class SpliceService {
    */
   async history(accountId: string): Promise<SpliceHistoryChannel[]> {
     const lnd = this.nodeService.getAuthenticatedLnd(accountId);
-    const [{ channels: open }, [closedRes], [chainRes]] = await Promise.all([
-      this.getStatus(accountId),
-      toWithError(
-        this.call<{ channels?: any[] }>(accountId, 'ClosedChannels', {})
-      ),
-      toWithError(getChainTransactions({ lnd }) as Promise<any>),
-    ]);
+    const [{ channels: open }, [closedRes], [chainRes], [addrRes]] =
+      await Promise.all([
+        this.getStatus(accountId),
+        toWithError(
+          this.call<{ channels?: any[] }>(accountId, 'ClosedChannels', {})
+        ),
+        toWithError(getChainTransactions({ lnd }) as Promise<any>),
+        toWithError(getChainAddresses({ lnd }) as Promise<any>),
+      ]);
+    // In this LND only the side that starts a splice adds or takes coins:
+    // a splice with a wallet input or output was started here.
+    const walletAddresses = new Set<string>(
+      ((addrRes as any)?.addresses || []).map((a: any) => a.address)
+    );
 
     // Splices the wallet took part in, by original short channel id.
     const labeled = new Map<string, Map<string, 'in' | 'out' | null>>();
@@ -429,14 +442,24 @@ export class SpliceService {
           }
         }
         const next = out ? tx.vout[out.vout] : undefined;
-        const initiator =
+        const told =
           item.pending?.txid === tx.txid
             ? item.pending.initiator
             : item.last?.txid === tx.txid
               ? item.last.initiator
-              : mine.has(tx.txid)
-                ? 'local'
-                : null;
+              : null;
+        let initiator = told && told !== 'unknown' ? told : null;
+        let inferred = false;
+        if (!initiator && walletAddresses.size) {
+          const ours = (a?: string) => !!a && walletAddresses.has(a);
+          const walletSide =
+            tx.vin.some(v => ours(v.prevout?.scriptpubkey_address)) ||
+            tx.vout.some(
+              (o, vout) => vout !== out?.vout && ours(o.scriptpubkey_address)
+            );
+          initiator = walletSide ? 'local' : 'remote';
+          inferred = true;
+        }
         splices.push(
           entryFor({
             tx,
@@ -447,6 +470,7 @@ export class SpliceService {
             approximate: !!out?.approximate,
           })
         );
+        splices[splices.length - 1].initiator_inferred = inferred;
         if (!out || !next) break;
         point = { txid: tx.txid, vout: out.vout };
         prev = next;
@@ -473,6 +497,7 @@ export class SpliceService {
           fee: s.fee ?? undefined,
           vsize: s.vsize ?? undefined,
           initiator: s.initiator ?? undefined,
+          initiator_inferred: !!s.initiator_inferred,
         })),
       });
     }
@@ -480,5 +505,52 @@ export class SpliceService {
     const last = (c: SpliceHistoryChannel) =>
       c.splices[c.splices.length - 1]?.block_height ?? Number.MAX_SAFE_INTEGER;
     return result.sort((a, b) => last(b) - last(a));
+  }
+
+  /**
+   * What LND knows of each splice transaction it still remembers (the
+   * pending one and the last one of every open channel): peer, who started
+   * it and how much each side put in or took out. By txid, cached 30 s.
+   */
+  async spliceDetails(
+    accountId: string
+  ): Promise<Map<string, SpliceTxDetails>> {
+    const hit = this.detailsCache.get(accountId);
+    if (hit && Date.now() - hit.at < 30 * 1000) return hit.map;
+    const map = new Map<string, SpliceTxDetails>();
+    const [status] = await toWithError(this.getStatus(accountId));
+    for (const c of status?.channels || []) {
+      const peer = describePeer(c.partner_public_key, c.peer_alias);
+      const base = {
+        partner_public_key: c.partner_public_key,
+        peer_label: peer.label,
+        peer_kind: peer.kind,
+      };
+      const last = c.last_splice;
+      if (last?.txid) {
+        map.set(last.txid, {
+          ...base,
+          initiator: last.initiator,
+          local_delta: last.local_delta,
+          remote_delta: last.remote_delta,
+          state: last.outcome || 'locked',
+        });
+      }
+      const pending = c.pending_splice;
+      if (pending?.txid) {
+        map.set(pending.txid, {
+          ...base,
+          initiator: pending.initiator,
+          local_delta: pending.local_delta,
+          remote_delta: pending.remote_delta,
+          fee: pending.fee,
+          our_fee: pending.our_fee,
+          state: pending.state || 'pending',
+          confirmations: pending.confirmations,
+        });
+      }
+    }
+    this.detailsCache.set(accountId, { at: Date.now(), map });
+    return map;
   }
 }
