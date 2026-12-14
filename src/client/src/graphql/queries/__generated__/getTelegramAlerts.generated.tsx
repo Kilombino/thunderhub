@@ -27,6 +27,7 @@ export type GetTelegramAlertsQuery = {
       channel_close: boolean;
       splices: boolean;
       forwards: boolean;
+      automation: boolean;
     };
   };
 };
@@ -49,6 +50,7 @@ export const GetTelegramAlertsDocument = gql`
         channel_close
         splices
         forwards
+        automation
       }
     }
   }

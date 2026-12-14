@@ -11,6 +11,7 @@ import { settings } from './settings';
 import { splice } from './splice';
 import { offers } from './offers';
 import { splicings } from './splicings';
+import { automation } from './automation';
 import { live } from './live';
 
 export const en = {
@@ -27,6 +28,7 @@ export const en = {
   splice,
   offers,
   splicings,
+  automation,
   live,
 };
 

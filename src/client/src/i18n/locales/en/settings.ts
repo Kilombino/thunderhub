@@ -69,6 +69,7 @@ export const settings = {
       channel_close: 'Channels closed',
       splices: 'Splices',
       forwards: 'Forwards',
+      automation: 'Automation',
     },
     save: 'Save',
     test: 'Send a test',

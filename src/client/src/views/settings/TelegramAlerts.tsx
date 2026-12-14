@@ -24,6 +24,7 @@ const EVENTS = [
   'channel_close',
   'splices',
   'forwards',
+  'automation',
 ] as const;
 
 type Events = Record<(typeof EVENTS)[number], boolean>;
@@ -58,6 +59,7 @@ export const TelegramAlertsSettings = () => {
       channel_close: e.channel_close,
       splices: e.splices,
       forwards: e.forwards,
+      automation: e.automation,
     });
   }, [config]);
 

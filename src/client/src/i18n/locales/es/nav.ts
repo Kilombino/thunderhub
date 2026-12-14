@@ -19,6 +19,7 @@ export const nav: PartialMessages['nav'] = {
     chain: 'On-chain',
     splicings: 'Splicings',
     offers: 'Ofertas BOLT12',
+    automation: 'Automatización',
     tools: 'Herramientas',
     services: 'Servicios',
     assets: 'Activos',

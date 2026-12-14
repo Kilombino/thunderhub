@@ -17,6 +17,7 @@ export const nav = {
     chain: 'Chain',
     splicings: 'Splicings',
     offers: 'BOLT12 offers',
+    automation: 'Automation',
     tools: 'Tools',
     services: 'Services',
     assets: 'Assets',

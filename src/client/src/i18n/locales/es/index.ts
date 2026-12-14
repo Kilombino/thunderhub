@@ -12,6 +12,7 @@ import { settings } from './settings';
 import { splice } from './splice';
 import { offers } from './offers';
 import { splicings } from './splicings';
+import { automation } from './automation';
 import { live } from './live';
 
 export const es: PartialMessages = {
@@ -28,5 +29,6 @@ export const es: PartialMessages = {
   splice,
   offers,
   splicings,
+  automation,
   live,
 };

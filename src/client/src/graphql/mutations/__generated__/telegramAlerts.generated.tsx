@@ -27,6 +27,7 @@ export type SaveTelegramAlertsMutation = {
       channel_close: boolean;
       splices: boolean;
       forwards: boolean;
+      automation: boolean;
     };
   };
 };
@@ -67,6 +68,7 @@ export const SaveTelegramAlertsDocument = gql`
         channel_close
         splices
         forwards
+        automation
       }
     }
   }

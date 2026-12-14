@@ -12,6 +12,7 @@ import {
   ExternalLink,
   LucideProps,
   Scaling,
+  Bot,
   Gift,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -65,6 +66,7 @@ const FORWARDS = '/forwards';
 const CHAIN_TRANS = '/chain';
 const SPLICINGS = '/splicings';
 const OFFERS = '/offers';
+const AUTOMATION = '/automation';
 const TOOLS = '/tools';
 const SETTINGS = '/settings';
 
@@ -93,6 +95,7 @@ const mainNav: NavItem[] = [
   { title: 'nav.items.chain', link: CHAIN_TRANS, icon: LinkIcon },
   { title: 'nav.items.splicings', link: SPLICINGS, icon: Scaling },
   { title: 'nav.items.offers', link: OFFERS, icon: Gift },
+  { title: 'nav.items.automation', link: AUTOMATION, icon: Bot },
   { title: 'nav.items.tools', link: TOOLS, icon: Shield },
 ];
 

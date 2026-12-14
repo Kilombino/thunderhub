@@ -18,6 +18,7 @@ export const GET_TELEGRAM_ALERTS = gql`
         channel_close
         splices
         forwards
+        automation
       }
     }
   }

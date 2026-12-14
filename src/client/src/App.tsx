@@ -41,6 +41,7 @@ import ForwardsPage from './pages/ForwardsPage';
 import ChainPage from './pages/ChainPage';
 import SplicingsPage from './pages/SplicingsPage';
 import OffersPage from './pages/OffersPage';
+import AutomationPage from './pages/AutomationPage';
 import ToolsPage from './pages/ToolsPage';
 import SwapPage from './pages/SwapPage';
 import SettingsPage from './pages/SettingsPage';
@@ -226,6 +227,7 @@ const AUTHENTICATED_ROUTES = (
     <Route path="chain" element={<ChainPage />} />
     <Route path="splicings" element={<SplicingsPage />} />
     <Route path="offers" element={<OffersPage />} />
+    <Route path="automation" element={<AutomationPage />} />
     <Route path="tools" element={<ToolsPage />} />
     <Route path="swap" element={<SwapPage />} />
     <Route path="settings" element={<SettingsPage />} />
@@ -295,6 +297,7 @@ const LEGACY_PATHS = [
   'chain',
   'splicings',
   'offers',
+  'automation',
   'tools',
   'swap',
   'settings',

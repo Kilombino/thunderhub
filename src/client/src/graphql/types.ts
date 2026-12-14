@@ -106,6 +106,114 @@ export type AuthResponse = {
   status: Scalars['String']['output'];
 };
 
+export type AutomationCandidate = {
+  __typename?: 'AutomationCandidate';
+  alias: Scalars['String']['output'];
+  capacity: Scalars['Float']['output'];
+  channels: Scalars['Int']['output'];
+  median_fee_ppm: Scalars['Int']['output'];
+  public_key: Scalars['String']['output'];
+  score: Scalars['Float']['output'];
+  splice: Scalars['Boolean']['output'];
+  updated_at?: Maybe<Scalars['String']['output']>;
+};
+
+export type AutomationFeeProposal = {
+  __typename?: 'AutomationFeeProposal';
+  alias: Scalars['String']['output'];
+  change: Scalars['Boolean']['output'];
+  current_base_msat: Scalars['Int']['output'];
+  current_ppm: Scalars['Int']['output'];
+  id: Scalars['String']['output'];
+  proposed_base_msat: Scalars['Int']['output'];
+  proposed_ppm: Scalars['Int']['output'];
+  ratio: Scalars['Float']['output'];
+  /** update, override, same, small, recent or excluded */
+  reason: Scalars['String']['output'];
+};
+
+export type AutomationIdleChannel = {
+  __typename?: 'AutomationIdleChannel';
+  alias: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  last_forward?: Maybe<Scalars['String']['output']>;
+  ratio: Scalars['Float']['output'];
+  reason: Scalars['String']['output'];
+  suggestion: Scalars['String']['output'];
+};
+
+export type AutomationLogEntry = {
+  __typename?: 'AutomationLogEntry';
+  action: Scalars['String']['output'];
+  at: Scalars['String']['output'];
+  cost_sats: Scalars['Float']['output'];
+  detail: Scalars['String']['output'];
+  id: Scalars['Int']['output'];
+  module: Scalars['String']['output'];
+  ok: Scalars['Boolean']['output'];
+  simulated: Scalars['Boolean']['output'];
+  target: Scalars['String']['output'];
+};
+
+export type AutomationPreview = {
+  __typename?: 'AutomationPreview';
+  candidates: Array<AutomationCandidate>;
+  fees: Array<AutomationFeeProposal>;
+  idle: Array<AutomationIdleChannel>;
+  rebalances: Array<AutomationRebalancePlan>;
+  reserve: AutomationReserve;
+  summary: AutomationSummary;
+};
+
+export type AutomationRebalancePlan = {
+  __typename?: 'AutomationRebalancePlan';
+  amount: Scalars['Float']['output'];
+  /** Fee allowed now by the daily budget */
+  fee_allowed: Scalars['Float']['output'];
+  from_alias: Scalars['String']['output'];
+  from_id: Scalars['String']['output'];
+  max_fee: Scalars['Float']['output'];
+  max_fee_ppm: Scalars['Int']['output'];
+  to_alias: Scalars['String']['output'];
+  to_id: Scalars['String']['output'];
+};
+
+export type AutomationReserve = {
+  __typename?: 'AutomationReserve';
+  /** Spendable above the reserve */
+  free: Scalars['Float']['output'];
+  onchain_confirmed: Scalars['Float']['output'];
+  /** Why an automatic open would or would not go now */
+  open_decision: Scalars['String']['output'];
+  reserve: Scalars['Float']['output'];
+  sat_per_vbyte?: Maybe<Scalars['Float']['output']>;
+};
+
+export type AutomationState = {
+  __typename?: 'AutomationState';
+  /** A database is available to keep the settings */
+  available: Scalars['Boolean']['output'];
+  /** The settings as JSON (AutomationConfig) */
+  config: Scalars['String']['output'];
+  /** Last run of each module, as JSON */
+  last_runs?: Maybe<Scalars['String']['output']>;
+};
+
+export type AutomationSummary = {
+  __typename?: 'AutomationSummary';
+  fee_changes_7d: Scalars['Int']['output'];
+  fee_changes_30d: Scalars['Int']['output'];
+  income_7d: Scalars['Float']['output'];
+  income_30d: Scalars['Float']['output'];
+  opens_30d: Scalars['Int']['output'];
+  rebalance_cost_7d: Scalars['Float']['output'];
+  rebalance_cost_30d: Scalars['Float']['output'];
+  rebalance_cost_today: Scalars['Float']['output'];
+  rebalances_30d: Scalars['Int']['output'];
+  /** Simulated: what rebalancing would cost */
+  simulated_cost_30d: Scalars['Float']['output'];
+};
+
 export type BakeSuperMacaroonInput = {
   read_only?: Scalars['Boolean']['input'];
   /** LITD REST endpoint (e.g. https://host:8443) */
@@ -751,9 +859,11 @@ export type Mutation = {
   public: PublicMutation;
   removePeer: Scalars['Boolean']['output'];
   removeTwofaSecret: Scalars['Boolean']['output'];
+  saveAutomation: AutomationState;
   saveTelegramAlerts: TelegramAlertsConfig;
   sendToAddress: ChainAddressSend;
   setOfferActive: Scalars['Boolean']['output'];
+  simulateAutomation: Array<AutomationLogEntry>;
   spliceChannel: SpliceResult;
   taproot_assets: TaprootAssetsMutations;
   team: TeamMutations;
@@ -915,6 +1025,10 @@ export type MutationRemoveTwofaSecretArgs = {
   token: Scalars['String']['input'];
 };
 
+export type MutationSaveAutomationArgs = {
+  config: Scalars['String']['input'];
+};
+
 export type MutationSaveTelegramAlertsArgs = {
   input: TelegramAlertsInput;
 };
@@ -930,6 +1044,10 @@ export type MutationSendToAddressArgs = {
 export type MutationSetOfferActiveArgs = {
   active: Scalars['Boolean']['input'];
   offer_id: Scalars['String']['input'];
+};
+
+export type MutationSimulateAutomationArgs = {
+  module: Scalars['String']['input'];
 };
 
 export type MutationSpliceChannelArgs = {
@@ -1352,6 +1470,9 @@ export type Query = {
   estimatePaymentFees: Array<PaymentFeeEstimate>;
   estimateSplice: SpliceEstimate;
   getAccount: ServerAccount;
+  getAutomation: AutomationState;
+  getAutomationLog: Array<AutomationLogEntry>;
+  getAutomationPreview: AutomationPreview;
   getBackups: Scalars['String']['output'];
   getBitcoinFees: BitcoinFee;
   getBitcoinPrice: Scalars['String']['output'];
@@ -1414,6 +1535,10 @@ export type QueryEstimatePaymentFeesArgs = {
 
 export type QueryEstimateSpliceArgs = {
   input: SpliceInput;
+};
+
+export type QueryGetAutomationLogArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type QueryGetBolt12ReceiptArgs = {
@@ -2026,6 +2151,7 @@ export type TeamMutationsEdit_NodeArgs = {
 
 export type TelegramAlertEvents = {
   __typename?: 'TelegramAlertEvents';
+  automation: Scalars['Boolean']['output'];
   chain_in: Scalars['Boolean']['output'];
   chain_out: Scalars['Boolean']['output'];
   channel_close: Scalars['Boolean']['output'];
@@ -2037,6 +2163,7 @@ export type TelegramAlertEvents = {
 };
 
 export type TelegramAlertEventsInput = {
+  automation?: InputMaybe<Scalars['Boolean']['input']>;
   chain_in: Scalars['Boolean']['input'];
   chain_out: Scalars['Boolean']['input'];
   channel_close: Scalars['Boolean']['input'];

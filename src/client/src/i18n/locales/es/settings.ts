@@ -72,6 +72,7 @@ export const settings: PartialMessages['settings'] = {
       channel_close: 'Canales cerrados',
       splices: 'Splices',
       forwards: 'Reenvíos',
+      automation: 'Automatización',
     },
     save: 'Guardar',
     test: 'Enviar prueba',
