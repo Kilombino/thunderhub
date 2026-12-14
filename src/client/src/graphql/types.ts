@@ -118,6 +118,17 @@ export type AutomationCandidate = {
   updated_at?: Maybe<Scalars['String']['output']>;
 };
 
+export type AutomationCloseDecision = {
+  __typename?: 'AutomationCloseDecision';
+  alias: Scalars['String']['output'];
+  criteria: Array<Scalars['String']['output']>;
+  /** close, alert or skip */
+  decision: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  /** ok, healthy, too_new, htlcs, splice, week_limit, offline or rebalance_target */
+  reason: Scalars['String']['output'];
+};
+
 export type AutomationFeeProposal = {
   __typename?: 'AutomationFeeProposal';
   alias: Scalars['String']['output'];
@@ -164,6 +175,7 @@ export type AutomationLogEntry = {
 export type AutomationPreview = {
   __typename?: 'AutomationPreview';
   candidates: Array<AutomationCandidate>;
+  closes: Array<AutomationCloseDecision>;
   fees: Array<AutomationFeeProposal>;
   idle: Array<AutomationIdleChannel>;
   rebalances: Array<AutomationRebalancePlan>;

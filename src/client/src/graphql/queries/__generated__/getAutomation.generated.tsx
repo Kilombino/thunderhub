@@ -23,6 +23,14 @@ export type GetAutomationPreviewQuery = {
   __typename?: 'Query';
   getAutomationPreview: {
     __typename?: 'AutomationPreview';
+    closes: Array<{
+      __typename?: 'AutomationCloseDecision';
+      id: string;
+      alias: string;
+      criteria: Array<string>;
+      decision: string;
+      reason: string;
+    }>;
     fees: Array<{
       __typename?: 'AutomationFeeProposal';
       id: string;
@@ -226,6 +234,13 @@ export type GetAutomationQueryResult = Apollo.QueryResult<
 export const GetAutomationPreviewDocument = gql`
   query GetAutomationPreview {
     getAutomationPreview {
+      closes {
+        id
+        alias
+        criteria
+        decision
+        reason
+      }
       fees {
         id
         alias

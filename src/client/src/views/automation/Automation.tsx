@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -52,6 +53,7 @@ import { getErrorContent } from '@/utils/error';
 import { getLocale, t, TranslationKey } from '@/i18n';
 import {
   addTarget,
+  toggleAllowed,
   AutomationConfig,
   formatList,
   formatOverrides,
@@ -936,61 +938,215 @@ const IdleTab: FC<{
   cfg: AutomationConfig;
   set: (fn: (c: AutomationConfig) => void) => void;
   preview?: Preview;
-}> = ({ cfg, set, preview }) => (
-  <Section title={t('automation.idle.title')} help={t('automation.idle.help')}>
-    <Grid>
-      <NumberField
-        label={t('automation.idle.days')}
-        value={cfg.idle.days}
-        onChange={v => set(c => void (c.idle.days = v))}
-      />
-      <NumberField
-        label={t('automation.idle.oneSided')}
-        value={toPercent(cfg.idle.one_sided_ratio)}
-        onChange={v => set(c => void (c.idle.one_sided_ratio = fromPercent(v)))}
-      />
-    </Grid>
-    {preview && !preview.idle.length ? (
-      <p className="text-xs text-muted-foreground">
-        {t('automation.idle.none')}
-      </p>
-    ) : (
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('automation.idle.channel')}</TableHead>
-            <TableHead className="text-right">
-              {t('automation.idle.local')}
-            </TableHead>
-            <TableHead>{t('automation.idle.lastForward')}</TableHead>
-            <TableHead>{t('automation.idle.reason')}</TableHead>
-            <TableHead>{t('automation.idle.suggestion')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {(preview?.idle || []).map(i => (
-            <TableRow key={i.id}>
-              <TableCell>
-                {i.alias}{' '}
-                <span className="text-xs text-muted-foreground">{i.id}</span>
-              </TableCell>
-              <TableCell className="text-right">{pct(i.ratio)}</TableCell>
-              <TableCell>{when(i.last_forward)}</TableCell>
-              <TableCell>
-                {t(`automation.idle.reasons.${i.reason}` as TranslationKey)}
-              </TableCell>
-              <TableCell>
-                {t(
-                  `automation.idle.suggestions.${i.suggestion}` as TranslationKey
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    )}
-  </Section>
-);
+  onSimulated: () => void;
+}> = ({ cfg, set, preview, onSimulated }) => {
+  const k = cfg.closes;
+  const decisions = new Map((preview?.closes || []).map(d => [d.id, d]));
+  const allowedBox = (id: string) => (
+    <Checkbox
+      checked={k.allowed.includes(id)}
+      data-testid={`allow-${id}`}
+      onCheckedChange={() =>
+        set(c => void (c.closes.allowed = toggleAllowed(c.closes.allowed, id)))
+      }
+    />
+  );
+  const decisionBadge = (id: string) => {
+    const d = decisions.get(id);
+    if (!d) return null;
+    return (
+      <Badge
+        variant={
+          d.decision === 'close'
+            ? 'destructive'
+            : d.decision === 'alert'
+              ? 'default'
+              : 'outline'
+        }
+        title={d.criteria
+          .map(c => t(`automation.closes.criteria.${c}` as TranslationKey))
+          .join(', ')}
+      >
+        {t(`automation.closes.reasons.${d.reason}` as TranslationKey)}
+      </Badge>
+    );
+  };
+  const extra = k.allowed.filter(
+    id => !(preview?.idle || []).some(i => i.id === id)
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <Section
+        title={t('automation.idle.title')}
+        help={t('automation.idle.help')}
+      >
+        <Grid>
+          <NumberField
+            label={t('automation.idle.days')}
+            value={cfg.idle.days}
+            onChange={v => set(c => void (c.idle.days = v))}
+          />
+          <NumberField
+            label={t('automation.idle.oneSided')}
+            value={toPercent(cfg.idle.one_sided_ratio)}
+            onChange={v =>
+              set(c => void (c.idle.one_sided_ratio = fromPercent(v)))
+            }
+          />
+        </Grid>
+        {preview && !preview.idle.length && !extra.length ? (
+          <p className="text-xs text-muted-foreground">
+            {t('automation.idle.none')}
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('automation.closes.allow')}</TableHead>
+                <TableHead>{t('automation.idle.channel')}</TableHead>
+                <TableHead className="text-right">
+                  {t('automation.idle.local')}
+                </TableHead>
+                <TableHead>{t('automation.idle.lastForward')}</TableHead>
+                <TableHead>{t('automation.idle.reason')}</TableHead>
+                <TableHead>{t('automation.idle.suggestion')}</TableHead>
+                <TableHead>{t('automation.closes.now')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(preview?.idle || []).map(i => (
+                <TableRow key={i.id}>
+                  <TableCell>{allowedBox(i.id)}</TableCell>
+                  <TableCell>
+                    {i.alias}{' '}
+                    <span className="text-xs text-muted-foreground">
+                      {i.id}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right">{pct(i.ratio)}</TableCell>
+                  <TableCell>{when(i.last_forward)}</TableCell>
+                  <TableCell>
+                    {t(`automation.idle.reasons.${i.reason}` as TranslationKey)}
+                  </TableCell>
+                  <TableCell>
+                    {t(
+                      `automation.idle.suggestions.${i.suggestion}` as TranslationKey
+                    )}
+                  </TableCell>
+                  <TableCell>{decisionBadge(i.id)}</TableCell>
+                </TableRow>
+              ))}
+              {extra.map(id => (
+                <TableRow key={id}>
+                  <TableCell>{allowedBox(id)}</TableCell>
+                  <TableCell>
+                    {decisions.get(id)?.alias || id}{' '}
+                    <span className="text-xs text-muted-foreground">{id}</span>
+                  </TableCell>
+                  <TableCell />
+                  <TableCell />
+                  <TableCell />
+                  <TableCell />
+                  <TableCell>{decisionBadge(id)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Section>
+
+      <Section
+        title={t('automation.closes.title')}
+        help={t('automation.closes.help')}
+        enabled={k.enabled}
+        onEnabled={on => set(c => void (c.closes.enabled = on))}
+      >
+        <label className="flex max-w-xl items-start gap-2 rounded border border-orange-500/40 p-2 text-xs text-orange-600 dark:text-orange-400">
+          <Switch
+            checked={k.confirm_auto}
+            data-testid="closes-confirm"
+            onCheckedChange={on => set(c => void (c.closes.confirm_auto = on))}
+          />
+          <span>
+            <span className="font-medium">
+              {t('automation.closes.confirmAuto')}
+            </span>
+            <br />
+            {t('automation.closes.confirmAutoHelp')}
+          </span>
+        </label>
+        <Grid>
+          <NumberField
+            label={t('automation.closes.interval')}
+            value={k.interval_hours}
+            onChange={v => set(c => void (c.closes.interval_hours = v))}
+          />
+          <NumberField
+            label={t('automation.closes.noForwardsDays')}
+            value={k.no_forwards_days}
+            onChange={v => set(c => void (c.closes.no_forwards_days = v))}
+          />
+          <NumberField
+            label={t('automation.closes.oneSidedHigh')}
+            value={k.one_sided_high_pct}
+            onChange={v => set(c => void (c.closes.one_sided_high_pct = v))}
+          />
+          <NumberField
+            label={t('automation.closes.oneSidedLow')}
+            value={k.one_sided_low_pct}
+            onChange={v => set(c => void (c.closes.one_sided_low_pct = v))}
+          />
+          <NumberField
+            label={t('automation.closes.oneSidedDays')}
+            value={k.one_sided_days}
+            onChange={v => set(c => void (c.closes.one_sided_days = v))}
+          />
+          <NumberField
+            label={t('automation.closes.offlineDays')}
+            value={k.offline_days}
+            onChange={v => set(c => void (c.closes.offline_days = v))}
+          />
+          <NumberField
+            label={t('automation.closes.minEarned')}
+            value={k.min_earned_sats}
+            onChange={v => set(c => void (c.closes.min_earned_sats = v))}
+          />
+          <NumberField
+            label={t('automation.closes.earnedDays')}
+            value={k.earned_days}
+            onChange={v => set(c => void (c.closes.earned_days = v))}
+          />
+          <NumberField
+            label={t('automation.closes.maxRate')}
+            value={k.max_sat_per_vbyte}
+            onChange={v => set(c => void (c.closes.max_sat_per_vbyte = v))}
+          />
+          <NumberField
+            label={t('automation.closes.perWeek')}
+            value={k.max_per_week}
+            onChange={v => set(c => void (c.closes.max_per_week = v))}
+          />
+          <NumberField
+            label={t('automation.closes.minAge')}
+            value={k.min_age_days}
+            onChange={v => set(c => void (c.closes.min_age_days = v))}
+          />
+          <label className="flex items-center gap-2 text-xs">
+            <Switch
+              checked={k.require_all}
+              onCheckedChange={on => set(c => void (c.closes.require_all = on))}
+            />
+            {t('automation.closes.requireAll')}
+          </label>
+        </Grid>
+        <p className="text-xs text-muted-foreground">
+          {t('automation.closes.allowedCount', { count: k.allowed.length })}
+        </p>
+        <SimulateButton module="closes" onDone={onSimulated} />
+      </Section>
+    </div>
+  );
+};
 
 const Row: FC<{ label: string; children: ReactNode }> = ({
   label,
@@ -1356,10 +1512,10 @@ export const Automation = () => {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            {(['fees', 'rebalance', 'opens'] as const)
+            {(['fees', 'rebalance', 'opens', 'closes'] as const)
               .map(
                 m =>
-                  `${t(`automation.tabs.${m}`)}: ${
+                  `${m === 'closes' ? t('automation.closes.title') : t(`automation.tabs.${m}`)}: ${
                     lastRuns[m]
                       ? new Date(lastRuns[m]).toLocaleString(getLocale())
                       : t('automation.never')
@@ -1402,7 +1558,7 @@ export const Automation = () => {
           <OpensTab cfg={cfg} set={set} preview={p} onSimulated={onSimulated} />
         </TabsContent>
         <TabsContent value="idle">
-          <IdleTab cfg={cfg} set={set} preview={p} />
+          <IdleTab cfg={cfg} set={set} preview={p} onSimulated={onSimulated} />
         </TabsContent>
         <TabsContent value="summary">
           <SummaryTab preview={p} />

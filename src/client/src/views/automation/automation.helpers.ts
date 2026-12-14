@@ -59,7 +59,28 @@ export type AutomationConfig = {
     exclude: string[];
   };
   idle: { days: number; one_sided_ratio: number };
+  closes: {
+    enabled: boolean;
+    confirm_auto: boolean;
+    interval_hours: number;
+    allowed: string[];
+    require_all: boolean;
+    no_forwards_days: number;
+    one_sided_high_pct: number;
+    one_sided_low_pct: number;
+    one_sided_days: number;
+    offline_days: number;
+    min_earned_sats: number;
+    earned_days: number;
+    max_sat_per_vbyte: number;
+    max_per_week: number;
+    min_age_days: number;
+  };
 };
+
+/** Toggles a channel in the auto-close opt-in list. */
+export const toggleAllowed = (allowed: string[], id: string): string[] =>
+  allowed.includes(id) ? allowed.filter(a => a !== id) : [...allowed, id];
 
 /** "a, b ,c" → ["a","b","c"] (no blanks, no repeats). */
 export const parseList = (text: string): string[] => [

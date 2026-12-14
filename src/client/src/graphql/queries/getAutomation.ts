@@ -13,6 +13,13 @@ export const GET_AUTOMATION = gql`
 export const GET_AUTOMATION_PREVIEW = gql`
   query GetAutomationPreview {
     getAutomationPreview {
+      closes {
+        id
+        alias
+        criteria
+        decision
+        reason
+      }
       fees {
         id
         alias

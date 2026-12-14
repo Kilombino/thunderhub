@@ -2,6 +2,7 @@ import {
   addTarget,
   formatOverrides,
   proportionalPpm,
+  toggleAllowed,
   fromPercent,
   parseList,
   parseOverrides,
@@ -33,5 +34,10 @@ describe('automation form helpers', () => {
 
   it('shows the charge-lnd formula', () => {
     expect(proportionalPpm(0.5, 1, 500)).toBe(250);
+  });
+
+  it('opts channels in and out of automatic closes', () => {
+    expect(toggleAllowed([], 'a')).toEqual(['a']);
+    expect(toggleAllowed(['a', 'b'], 'a')).toEqual(['b']);
   });
 });
