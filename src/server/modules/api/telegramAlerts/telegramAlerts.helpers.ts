@@ -12,6 +12,7 @@ export const ALERT_EVENTS = [
   'channel_close',
   'splices',
   'forwards',
+  'automation',
 ] as const;
 
 export type AlertEvent = (typeof ALERT_EVENTS)[number];
@@ -27,6 +28,7 @@ export const DEFAULT_EVENTS: AlertEvents = {
   channel_close: true,
   splices: true,
   forwards: false,
+  automation: true,
 };
 
 export const parseEvents = (raw?: string | null): AlertEvents => {

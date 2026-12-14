@@ -73,6 +73,111 @@ type AuthResponse {
   status: String!
 }
 
+type AutomationCandidate {
+  alias: String!
+  capacity: Float!
+  channels: Int!
+  median_fee_ppm: Int!
+  public_key: String!
+  score: Float!
+  splice: Boolean!
+  updated_at: String
+}
+
+type AutomationFeeProposal {
+  alias: String!
+  change: Boolean!
+  current_base_msat: Int!
+  current_ppm: Int!
+  id: String!
+  proposed_base_msat: Int!
+  proposed_ppm: Int!
+  ratio: Float!
+
+  """update, override, same, small, recent or excluded"""
+  reason: String!
+}
+
+type AutomationIdleChannel {
+  alias: String!
+  id: String!
+  last_forward: String
+  ratio: Float!
+  reason: String!
+  suggestion: String!
+}
+
+type AutomationLogEntry {
+  action: String!
+  at: String!
+  cost_sats: Float!
+  detail: String!
+  id: Int!
+  module: String!
+  ok: Boolean!
+  simulated: Boolean!
+  target: String!
+}
+
+type AutomationPreview {
+  candidates: [AutomationCandidate!]!
+  fees: [AutomationFeeProposal!]!
+  idle: [AutomationIdleChannel!]!
+  rebalances: [AutomationRebalancePlan!]!
+  reserve: AutomationReserve!
+  summary: AutomationSummary!
+}
+
+type AutomationRebalancePlan {
+  amount: Float!
+
+  """Fee allowed now by the daily budget"""
+  fee_allowed: Float!
+  from_alias: String!
+  from_id: String!
+  max_fee: Float!
+  max_fee_ppm: Int!
+  to_alias: String!
+  to_id: String!
+}
+
+type AutomationReserve {
+  """Spendable above the reserve"""
+  free: Float!
+  onchain_confirmed: Float!
+
+  """Why an automatic open would or would not go now"""
+  open_decision: String!
+  reserve: Float!
+  sat_per_vbyte: Float
+}
+
+type AutomationState {
+  """A database is available to keep the settings"""
+  available: Boolean!
+
+  """The settings as JSON (AutomationConfig)"""
+  config: String!
+
+  """Last run of each module, as JSON"""
+  last_runs: String
+}
+
+type AutomationSummary {
+  fee_changes_7d: Int!
+  fee_changes_30d: Int!
+  income_7d: Float!
+  income_30d: Float!
+  opens_30d: Int!
+  rebalance_cost_7d: Float!
+  rebalance_cost_30d: Float!
+  rebalance_cost_today: Float!
+  rebalances_30d: Int!
+
+  """Simulated: what rebalancing would cost"""
+  simulated_cost_30d: Float!
+}
+
 input BakeSuperMacaroonInput {
   read_only: Boolean! = false
 
@@ -714,9 +819,11 @@ type Mutation {
   public: PublicMutation!
   removePeer(publicKey: String): Boolean!
   removeTwofaSecret(token: String!): Boolean!
+  saveAutomation(config: String!): AutomationState!
   saveTelegramAlerts(input: TelegramAlertsInput!): TelegramAlertsConfig!
   sendToAddress(address: String!, fee: Float, sendAll: Boolean, target: Float, tokens: Float): ChainAddressSend!
   setOfferActive(active: Boolean!, offer_id: String!): Boolean!
+  simulateAutomation(module: String!): [AutomationLogEntry!]!
   spliceChannel(input: SpliceInput!): SpliceResult!
   taproot_assets: TaprootAssetsMutations!
   team: TeamMutations!
@@ -1101,6 +1208,9 @@ type Query {
   estimatePaymentFees(request: String!): [PaymentFeeEstimate!]!
   estimateSplice(input: SpliceInput!): SpliceEstimate!
   getAccount: ServerAccount!
+  getAutomation: AutomationState!
+  getAutomationLog(limit: Int): [AutomationLogEntry!]!
+  getAutomationPreview: AutomationPreview!
   getBackups: String!
   getBitcoinFees: BitcoinFee!
   getBitcoinPrice: String!
@@ -1636,6 +1746,7 @@ type TeamMutations {
 }
 
 type TelegramAlertEvents {
+  automation: Boolean!
   chain_in: Boolean!
   chain_out: Boolean!
   channel_close: Boolean!
@@ -1647,6 +1758,7 @@ type TelegramAlertEvents {
 }
 
 input TelegramAlertEventsInput {
+  automation: Boolean
   chain_in: Boolean!
   chain_out: Boolean!
   channel_close: Boolean!

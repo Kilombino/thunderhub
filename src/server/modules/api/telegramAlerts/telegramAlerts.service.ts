@@ -7,6 +7,7 @@ import { DRIZZLE, DrizzleProvider } from '../../database/drizzle.provider';
 import { FetchService } from '../../fetch/fetch.service';
 import { NodeService } from '../../node/node.service';
 import {
+  AlertEvent,
   AlertEvents,
   AlertLanguage,
   formatAlert,
@@ -151,6 +152,24 @@ export class TelegramAlertsService {
     } catch (error: any) {
       this.logger.warn('Telegram alert not sent', {
         event,
+        error: error?.message,
+      });
+    }
+  }
+
+  /**
+   * A ready-made message from another module (automation), sent when alerts
+   * are on for the node and that event kind is checked.
+   */
+  async notify(pubkey: string, kind: AlertEvent, text: string) {
+    try {
+      const row = await this.row(pubkey);
+      if (!row || row.enabled !== '1') return;
+      if (!parseEvents(row.events)[kind]) return;
+      await this.send(row, text);
+    } catch (error: any) {
+      this.logger.warn('Telegram alert not sent', {
+        event: kind,
         error: error?.message,
       });
     }

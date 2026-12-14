@@ -10,6 +10,7 @@ export class TelegramAlertEvents {
   @Field() channel_close: boolean;
   @Field() splices: boolean;
   @Field() forwards: boolean;
+  @Field() automation: boolean;
 }
 
 @InputType()
@@ -22,6 +23,7 @@ export class TelegramAlertEventsInput {
   @Field() channel_close: boolean;
   @Field() splices: boolean;
   @Field() forwards: boolean;
+  @Field({ nullable: true }) automation?: boolean;
 }
 
 @ObjectType()
