@@ -293,6 +293,8 @@ const LEGACY_PATHS = [
   'transactions',
   'forwards',
   'chain',
+  'splicings',
+  'offers',
   'tools',
   'swap',
   'settings',

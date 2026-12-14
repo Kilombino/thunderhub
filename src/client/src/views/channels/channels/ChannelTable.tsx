@@ -403,7 +403,7 @@ export const ChannelTable = ({
                   {unsupported && (
                     <span
                       aria-hidden
-                      className="pointer-events-none absolute left-1/2 top-1/2 h-[2px] w-[20px] -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded bg-current"
+                      className="pointer-events-none absolute left-1/2 top-1/2 h-[2px] w-[19px] -translate-x-1/2 -translate-y-1/2 rotate-45 rounded bg-red-500/80"
                     />
                   )}
                 </button>
