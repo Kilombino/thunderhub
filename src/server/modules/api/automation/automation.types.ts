@@ -35,6 +35,33 @@ export class AutomationRebalancePlan {
   @Field(() => Float) max_fee: number;
   @Field(() => Float, { description: 'Fee allowed now by the daily budget' })
   fee_allowed: number;
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Targets strategy: every channel it may leave through',
+  })
+  sources?: string[];
+  @Field(() => Int, { nullable: true }) inbound_pct?: number;
+}
+
+@ObjectType()
+export class AutomationTargetStatus {
+  @Field() id: string;
+  @Field() alias: string;
+  @Field(() => Int) inbound_pct: number;
+  @Field(() => Float) inbound_target_pct: number;
+  @Field(() => Int) fee_ppm: number;
+  @Field(() => Int) peer_fee_ppm: number;
+  @Field(() => Float) max_cost_pct: number;
+  @Field({
+    description: 'plan, waiting, full, fee, inactive, private or missing',
+  })
+  state: string;
+}
+
+@ObjectType()
+export class AutomationImportResult {
+  @Field(() => AutomationState) state: AutomationState;
+  @Field(() => [String]) notes: string[];
 }
 
 @ObjectType()
@@ -90,6 +117,7 @@ export class AutomationPreview {
   @Field(() => [AutomationFeeProposal]) fees: AutomationFeeProposal[];
   @Field(() => [AutomationRebalancePlan])
   rebalances: AutomationRebalancePlan[];
+  @Field(() => [AutomationTargetStatus]) targets: AutomationTargetStatus[];
   @Field(() => [AutomationCandidate]) candidates: AutomationCandidate[];
   @Field(() => [AutomationIdleChannel]) idle: AutomationIdleChannel[];
   @Field(() => AutomationReserve) reserve: AutomationReserve;

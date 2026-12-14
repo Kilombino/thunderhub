@@ -1,5 +1,12 @@
 import {
   DEFAULT_CONFIG,
+  importSettings,
+  nextRapidFire,
+  planTargetRebalances,
+  proportionalPpm,
+  scidFromNumber,
+  TargetChannel,
+  waitingTargets,
   feeWithinBudget,
   idleChannels,
   localRatio,
@@ -57,8 +64,21 @@ describe('automation config', () => {
   });
 });
 
-describe('fee policy math', () => {
-  const fees = DEFAULT_CONFIG.fees;
+describe('fee policy math (bands)', () => {
+  const fees = {
+    ...DEFAULT_CONFIG.fees,
+    strategy: 'bands' as const,
+    max_ppm: 2000,
+    min_change_ppm: 5,
+    min_hours_between_changes: 24,
+    rules: [
+      { max_ratio: 0.2, ppm: 800 },
+      { max_ratio: 0.4, ppm: 400 },
+      { max_ratio: 0.6, ppm: 200 },
+      { max_ratio: 0.8, ppm: 100 },
+      { max_ratio: 1, ppm: 50 },
+    ],
+  };
 
   it('picks the first rule covering the ratio, within min and max', () => {
     expect(ppmForRatio(0, fees)).toBe(800);
@@ -130,8 +150,12 @@ describe('fee policy math', () => {
   });
 });
 
-describe('rebalance plan and budget', () => {
-  const cfg = DEFAULT_CONFIG.rebalance;
+describe('rebalance plan (band) and budget', () => {
+  const cfg = {
+    ...DEFAULT_CONFIG.rebalance,
+    strategy: 'band' as const,
+    max_fee_ppm: 300,
+  };
   const ch = (
     id: string,
     local: number,
@@ -365,5 +389,238 @@ describe('idle channels', () => {
       ['quiet', 'no_forwards', 'reduce'],
       ['stuck', 'one_sided', 'reduce'],
     ]);
+  });
+});
+
+describe('shipped defaults (pre-filled, all off)', () => {
+  it('fees: proportional 1-500 ppm, base 1000, delta 50, every 6 h', () => {
+    const { fees, simulate } = sanitizeConfig({});
+    expect(simulate).toBe(true);
+    expect(fees).toMatchObject({
+      enabled: false,
+      strategy: 'proportional',
+      min_ppm: 1,
+      max_ppm: 500,
+      base_fee_msat: 1000,
+      min_change_ppm: 50,
+      min_hours_between_changes: 0,
+      interval_hours: 6,
+    });
+  });
+
+  it('rebalance: LNDg targets, 75/60 %, 3 %, 200 ppm, 40 %, 30 and 5 min', () => {
+    const { rebalance } = sanitizeConfig({});
+    expect(rebalance).toMatchObject({
+      enabled: false,
+      strategy: 'targets',
+      source_outbound_pct: 75,
+      default_inbound_target_pct: 60,
+      amount_pct: 3,
+      max_fee_ppm: 200,
+      max_cost_pct: 40,
+      wait_minutes: 30,
+      attempt_minutes: 5,
+      rapid_fire: true,
+      include_private: false,
+      targets: [],
+    });
+  });
+});
+
+describe('charge-lnd proportional formula', () => {
+  it('matches int(min + (1 - ratio) * (max - min))', () => {
+    expect(proportionalPpm(1, 1, 500)).toBe(1);
+    expect(proportionalPpm(0, 1, 500)).toBe(500);
+    expect(proportionalPpm(0.5, 1, 500)).toBe(250); // 250.5 truncated
+    expect(proportionalPpm(0.25, 1, 500)).toBe(375); // 375.25
+    expect(proportionalPpm(0.999, 1, 500)).toBe(1); // 1.499
+  });
+
+  it('only changes when it moved at least the delta, base always', () => {
+    const fees = DEFAULT_CONFIG.fees;
+    const ch = (id: string, local: number, ppm: number, base = 1000) => ({
+      id,
+      alias: id,
+      local,
+      remote: 1000 - local,
+      active: true,
+      current_ppm: ppm,
+      current_base_msat: base,
+    });
+    const by = Object.fromEntries(
+      proposeFees(
+        [
+          ch('a', 500, 230), // 250, moved 20 < 50
+          ch('b', 500, 200), // 250, moved 50
+          ch('c', 500, 240, 0), // base differs
+        ],
+        fees,
+        {},
+        NOW
+      ).map(p => [p.id, p])
+    );
+    expect(by.a).toMatchObject({
+      proposed_ppm: 250,
+      change: false,
+      reason: 'small',
+    });
+    expect(by.b).toMatchObject({ proposed_ppm: 250, change: true });
+    expect(by.c).toMatchObject({ change: true });
+  });
+});
+
+describe('LNDg-style target rebalancing', () => {
+  const cfg = {
+    ...DEFAULT_CONFIG.rebalance,
+    targets: [
+      {
+        id: 'arcade',
+        inbound_target_pct: 60,
+        max_cost_pct: 65,
+        amount_sats: 503316,
+      },
+      { id: 'n21', inbound_target_pct: 60, max_cost_pct: 65 },
+      { id: 'cheap', max_cost_pct: 65 },
+    ],
+  };
+  const ch = (
+    id: string,
+    capacity: number,
+    local: number,
+    extra: Partial<TargetChannel> = {}
+  ): TargetChannel => ({
+    id,
+    alias: id,
+    partner_public_key: `pk-${id}`,
+    capacity,
+    local,
+    remote: capacity - local,
+    pending_out: 0,
+    pending_in: 0,
+    active: true,
+    private: false,
+    fee_ppm: 500,
+    peer_fee_ppm: 1,
+    ...extra,
+  });
+
+  it('fills targets at or above their inbound target from >=75 % sources', () => {
+    const plans = planTargetRebalances(
+      [
+        ch('arcade', 16777215, 0), // inbound 100 %
+        ch('n21', 10000000, 4088088, { fee_ppm: 335, peer_fee_ppm: 5 }), // inbound 59 %
+        ch('src1', 2000000, 2000000), // 100 % out, 74 % after 503316: no
+        ch('src3', 4000000, 3600000), // 90 %, 77 % after the amount
+        ch('src2', 1000000, 749999), // 74 %: not a source
+        ch('priv', 1000000, 900000, { private: true }), // private: left out
+        ch('peerdup', 1000000, 990000, { partner_public_key: 'pk-arcade' }),
+      ],
+      cfg
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({
+      to_id: 'arcade',
+      sources: ['src3'], // still >=75 % after sending; not the peer's own
+      amount: 503316,
+      fee_ppm: 200, // min(200, trunc(500 * 0.65))
+      max_fee_msat: 100663,
+      inbound_pct: 100,
+    });
+  });
+
+  it('uses amount_pct of capacity and skips a target the peer charges more for', () => {
+    const plans = planTargetRebalances(
+      [
+        ch('n21', 10000000, 3000000, { fee_ppm: 335, peer_fee_ppm: 5 }),
+        ch('cheap', 1000000, 0, { fee_ppm: 100, peer_fee_ppm: 400 }),
+        ch('src', 2000000, 1900000),
+      ],
+      cfg
+    );
+    expect(plans.map(p => p.to_id)).toEqual(['n21']);
+    expect(plans[0]).toMatchObject({ amount: 300000, fee_ppm: 200 });
+  });
+
+  it('waits after a failure, not after a success', () => {
+    const waiting = waitingTargets(
+      [
+        { target: 'a', at: NOW - 10 * 60000, ok: false },
+        { target: 'b', at: NOW - 40 * 60000, ok: false },
+        { target: 'c', at: NOW - 60000, ok: true },
+        { target: 'd', at: NOW - 60000, ok: false },
+        { target: 'd', at: NOW - 30000, ok: true },
+      ],
+      30,
+      NOW
+    );
+    expect([...waiting]).toEqual(['a']);
+    expect(
+      planTargetRebalances(
+        [ch('arcade', 16777215, 0), ch('src', 1000000, 900000)],
+        cfg,
+        new Set(['arcade'])
+      )
+    ).toEqual([]);
+  });
+
+  it('rapid fire grows 21 % on success and halves down to 69420', () => {
+    expect(nextRapidFire(503316, true)).toBe(609012);
+    expect(nextRapidFire(503316, false)).toBe(251658);
+    expect(nextRapidFire(60000, false)).toBeNull();
+  });
+});
+
+describe('import from charge-lnd and LNDg', () => {
+  it('converts numeric channel ids', () => {
+    expect(scidFromNumber('1073955679018876929')).toBe('976757x111x1');
+  });
+
+  it('imports both, keeping modules off and simulated', () => {
+    const { config, notes } = importSettings(sanitizeConfig({}), {
+      charge_lnd: `# fees
+[default]
+strategy = proportional
+min_fee_ppm = 1
+max_fee_ppm = 500
+base_fee_msat = 1000
+min_fee_ppm_delta = 50
+[other]
+strategy = static`,
+      lndg: {
+        settings: {
+          'AR-Outbound%': '75',
+          'AR-Target%': '3',
+          'AR-MaxCost%': '40',
+          'AR-MaxFeeRate': '200',
+          'AR-WaitPeriod': '30',
+          'AR-Time': '5',
+        },
+        targets: [
+          {
+            chan_id: '1073955679018876929',
+            ar_in_target: 60,
+            ar_max_cost: 65,
+            ar_amt_target: 503316,
+          },
+        ],
+      },
+    });
+    expect(config.simulate).toBe(true);
+    expect(config.fees.enabled).toBe(false);
+    expect(config.rebalance.enabled).toBe(false);
+    expect(config.fees).toMatchObject({
+      strategy: 'proportional',
+      max_ppm: 500,
+      min_change_ppm: 50,
+    });
+    expect(config.rebalance.targets).toEqual([
+      {
+        id: '976757x111x1',
+        inbound_target_pct: 60,
+        max_cost_pct: 65,
+        amount_sats: 503316,
+      },
+    ]);
+    expect(notes).toContain('charge-lnd [other] not imported');
   });
 });

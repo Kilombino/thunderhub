@@ -3,6 +3,7 @@ import { CurrentUser } from '../../security/security.decorators';
 import { UserId } from '../../security/security.types';
 import { AutomationService, Module } from './automation.service';
 import {
+  AutomationImportResult,
   AutomationLogEntry,
   AutomationPreview,
   AutomationState,
@@ -36,6 +37,19 @@ export class AutomationResolver {
     @Args('config') config: string
   ) {
     return this.automationService.save(id, config);
+  }
+
+  /**
+   * Settings from charge-lnd (its config file) and LNDg (AR-* settings and
+   * targets as JSON). Modules stay as they are (off, simulated).
+   */
+  @Mutation(() => AutomationImportResult)
+  async importAutomation(
+    @CurrentUser() { id }: UserId,
+    @Args('charge_lnd', { nullable: true }) chargeLnd?: string,
+    @Args('lndg', { nullable: true }) lndg?: string
+  ) {
+    return this.automationService.importFrom(id, chargeLnd, lndg);
   }
 
   /** Runs one module now, always as a simulation. */

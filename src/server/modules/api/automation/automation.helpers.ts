@@ -7,11 +7,27 @@
 
 export type FeeRule = { max_ratio: number; ppm: number };
 
+/** A channel picked as a rebalance target, with its own settings. */
+export type RebalanceTarget = {
+  id: string;
+  /** Rebalance while the channel's inbound share is at least this (%). */
+  inbound_target_pct?: number;
+  /** Max fee, as a % of our own fee on this channel. */
+  max_cost_pct?: number;
+  /** Sats per attempt; empty: amount_pct of the capacity. */
+  amount_sats?: number;
+};
+
 export type AutomationConfig = {
   /** Only log and show what would be done. On by default. */
   simulate: boolean;
   fees: {
     enabled: boolean;
+    /**
+     * proportional (charge-lnd): linear in the local share, max_ppm when
+     * empty, min_ppm when full. bands: the rules below.
+     */
+    strategy: 'proportional' | 'bands';
     interval_hours: number;
     min_ppm: number;
     max_ppm: number;
@@ -29,7 +45,32 @@ export type AutomationConfig = {
   };
   rebalance: {
     enabled: boolean;
+    /**
+     * targets (LNDg's auto-rebalancer): only the chosen channels are filled,
+     * from channels with enough outbound. band: any channel below `low` is
+     * filled from any channel above `high`.
+     */
+    strategy: 'targets' | 'band';
     interval_minutes: number;
+    // --- targets strategy
+    /** A channel is a source with at least this outbound share (%). */
+    source_outbound_pct: number;
+    /** Inbound share (%) a target keeps being filled at, if it sets none. */
+    default_inbound_target_pct: number;
+    /** Sats per attempt as a % of the target's capacity. */
+    amount_pct: number;
+    /** Max fee as a % of our fee on the target, if it sets none. */
+    max_cost_pct: number;
+    /** After a failed attempt a target waits this long (minutes). */
+    wait_minutes: number;
+    /** How long one payment attempt may take (minutes). */
+    attempt_minutes: number;
+    /** After a success try again 21 % bigger; after a failure, halve. */
+    rapid_fire: boolean;
+    /** Private channels can be sources and targets (LNDg: no). */
+    include_private: boolean;
+    targets: RebalanceTarget[];
+    // --- band strategy
     /** Local ratio band: above high is a source, below low a target. */
     low: number;
     high: number;
@@ -68,30 +109,41 @@ export const DEFAULT_CONFIG: AutomationConfig = {
   simulate: true,
   fees: {
     enabled: false,
+    strategy: 'proportional',
     interval_hours: 6,
     min_ppm: 1,
-    max_ppm: 2000,
+    max_ppm: 500,
     base_fee_msat: 1000,
     rules: [
-      { max_ratio: 0.2, ppm: 800 },
-      { max_ratio: 0.4, ppm: 400 },
+      { max_ratio: 0.2, ppm: 400 },
+      { max_ratio: 0.4, ppm: 300 },
       { max_ratio: 0.6, ppm: 200 },
       { max_ratio: 0.8, ppm: 100 },
-      { max_ratio: 1, ppm: 50 },
+      { max_ratio: 1, ppm: 1 },
     ],
     inbound_discount_ppm: 0,
-    min_hours_between_changes: 24,
-    min_change_ppm: 5,
+    min_hours_between_changes: 0,
+    min_change_ppm: 50,
     overrides: {},
     exclude: [],
   },
   rebalance: {
     enabled: false,
-    interval_minutes: 60,
+    strategy: 'targets',
+    interval_minutes: 5,
+    source_outbound_pct: 75,
+    default_inbound_target_pct: 60,
+    amount_pct: 3,
+    max_cost_pct: 40,
+    wait_minutes: 30,
+    attempt_minutes: 5,
+    rapid_fire: true,
+    include_private: false,
+    targets: [],
     low: 0.3,
     high: 0.7,
     target: 0.5,
-    max_fee_ppm: 300,
+    max_fee_ppm: 200,
     daily_budget_sats: 1000,
     max_amount_sats: 500000,
     min_amount_sats: 20000,
@@ -133,6 +185,27 @@ const strings = (value: unknown): string[] =>
         ),
       ]
     : [];
+
+const sanitizeTargets = (value: unknown): RebalanceTarget[] => {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: RebalanceTarget[] = [];
+  for (const raw of value.slice(0, 500)) {
+    const id = String((raw as any)?.id || '').trim();
+    if (!id || id.length > 40 || seen.has(id)) continue;
+    seen.add(id);
+    const t: RebalanceTarget = { id };
+    const r = raw as any;
+    if (r.inbound_target_pct != null && r.inbound_target_pct !== '')
+      t.inbound_target_pct = num(r.inbound_target_pct, 60, 1, 100);
+    if (r.max_cost_pct != null && r.max_cost_pct !== '')
+      t.max_cost_pct = num(r.max_cost_pct, 40, 0, 1000);
+    if (r.amount_sats != null && r.amount_sats !== '')
+      t.amount_sats = int(r.amount_sats, 0, 1000, 1e10);
+    result.push(t);
+  }
+  return result;
+};
 
 /**
  * A stored or submitted config, every field checked and clamped, missing
@@ -189,6 +262,7 @@ export const sanitizeConfig = (raw: unknown): AutomationConfig => {
     simulate: r.simulate === undefined ? true : !!r.simulate,
     fees: {
       enabled: !!f.enabled,
+      strategy: f.strategy === 'bands' ? 'bands' : 'proportional',
       interval_hours: num(f.interval_hours, d.fees.interval_hours, 0.5, 168),
       min_ppm: minPpm,
       max_ppm: maxPpm,
@@ -207,12 +281,37 @@ export const sanitizeConfig = (raw: unknown): AutomationConfig => {
     },
     rebalance: {
       enabled: !!b.enabled,
+      strategy: b.strategy === 'band' ? 'band' : 'targets',
       interval_minutes: num(
         b.interval_minutes,
         d.rebalance.interval_minutes,
-        10,
+        1,
         24 * 60
       ),
+      source_outbound_pct: num(
+        b.source_outbound_pct,
+        d.rebalance.source_outbound_pct,
+        0,
+        100
+      ),
+      default_inbound_target_pct: num(
+        b.default_inbound_target_pct,
+        d.rebalance.default_inbound_target_pct,
+        1,
+        100
+      ),
+      amount_pct: num(b.amount_pct, d.rebalance.amount_pct, 0.01, 100),
+      max_cost_pct: num(b.max_cost_pct, d.rebalance.max_cost_pct, 0, 1000),
+      wait_minutes: num(b.wait_minutes, d.rebalance.wait_minutes, 0, 7 * 1440),
+      attempt_minutes: num(
+        b.attempt_minutes,
+        d.rebalance.attempt_minutes,
+        0.5,
+        60
+      ),
+      rapid_fire: b.rapid_fire === undefined ? true : !!b.rapid_fire,
+      include_private: !!b.include_private,
+      targets: sanitizeTargets(b.targets),
       low,
       high,
       target: Math.min(high, Math.max(low, num(b.target, 0.5, 0, 1))),
@@ -275,11 +374,24 @@ export const localRatio = (local: number, remote: number): number => {
   return total > 0 ? local / total : 0;
 };
 
-/** ppm the rules give for a local ratio, within min and max. */
+/**
+ * charge-lnd's proportional strategy, exactly: int(min + (1 - ratio) *
+ * (max - min)), truncated, never below 0.
+ */
+export const proportionalPpm = (
+  ratio: number,
+  min: number,
+  max: number
+): number => Math.max(0, Math.trunc(min + (1.0 - ratio) * (max - min)));
+
+/** ppm the strategy gives for a local ratio. */
 export const ppmForRatio = (
   ratio: number,
   fees: AutomationConfig['fees']
 ): number => {
+  if (fees.strategy === 'proportional') {
+    return proportionalPpm(ratio, fees.min_ppm, fees.max_ppm);
+  }
   const rule =
     fees.rules.find(r => ratio <= r.max_ratio) ||
     fees.rules[fees.rules.length - 1];
@@ -468,6 +580,253 @@ export const planRebalances = (
     });
   }
   return plans;
+};
+
+export type TargetChannel = {
+  id: string;
+  alias: string;
+  partner_public_key: string;
+  capacity: number;
+  local: number;
+  remote: number;
+  /** Sats in outgoing / incoming HTLCs. */
+  pending_out: number;
+  pending_in: number;
+  active: boolean;
+  private: boolean;
+  /** Our fee on the channel and the peer's fee towards us. */
+  fee_ppm: number;
+  peer_fee_ppm: number;
+};
+
+export type TargetPlan = {
+  to_id: string;
+  to_alias: string;
+  to_public_key: string;
+  /** Channels it may leave through, most outbound first. */
+  sources: string[];
+  source_aliases: string[];
+  amount: number;
+  fee_ppm: number;
+  /** Fee limit in msat: fee_ppm of the amount. */
+  max_fee_msat: number;
+  inbound_pct: number;
+};
+
+/** LNDg's integer percent: floor(part * 100 / capacity). */
+const percent = (part: number, capacity: number) =>
+  capacity > 0 ? Math.floor((part * 100) / capacity) : 0;
+
+/**
+ * LNDg's auto-rebalancer (auto_schedule), the same arithmetic:
+ * - sources: active channels that aren't targets, with outbound
+ *   floor((local + pending out - amount) * 100 / capacity) >=
+ *   source_outbound_pct, i.e. still there after sending the amount
+ *   (run_rebalancer's get_out_cans);
+ * - a target is filled while its inbound floor((remote + pending in) * 100
+ *   / capacity) is at least its inbound target, most inbound first;
+ * - fee rate: min(max_fee_ppm, trunc(our fee * max cost % / 100)), above 0
+ *   and above the peer's own fee towards us;
+ * - amount: the target's own or amount_pct of its capacity;
+ * - a target waits wait_minutes after a failed attempt, none after a
+ *   success (the log decides, see waitingTargets);
+ * - private channels only when include_private (LNDg leaves them out).
+ * Sources exclude channels with the target's own peer.
+ */
+export const planTargetRebalances = (
+  channels: TargetChannel[],
+  cfg: AutomationConfig['rebalance'],
+  waiting: Set<string> = new Set()
+): TargetPlan[] => {
+  const usable = channels.filter(
+    c => c.active && c.capacity > 0 && (cfg.include_private || !c.private)
+  );
+  const targets = new Map(cfg.targets.map(t => [t.id, t]));
+  const sources = usable
+    .filter(
+      c =>
+        !targets.has(c.id) &&
+        percent(c.local + c.pending_out, c.capacity) >= cfg.source_outbound_pct
+    )
+    .sort(
+      (a, b) =>
+        (b.local + b.pending_out) / b.capacity -
+        (a.local + a.pending_out) / a.capacity
+    );
+
+  const plans: (TargetPlan & { can: number })[] = [];
+  for (const channel of usable) {
+    const target = targets.get(channel.id);
+    if (!target || waiting.has(channel.id)) continue;
+    const inboundTarget =
+      target.inbound_target_pct ?? cfg.default_inbound_target_pct;
+    const inbound = percent(
+      channel.remote + channel.pending_in,
+      channel.capacity
+    );
+    const can = inbound / inboundTarget;
+    if (Math.floor(can) < 1) continue;
+    const maxCost = target.max_cost_pct ?? cfg.max_cost_pct;
+    const feePpm = Math.min(
+      cfg.max_fee_ppm,
+      Math.trunc(channel.fee_ppm * (maxCost / 100))
+    );
+    if (feePpm <= 0 || feePpm <= channel.peer_fee_ppm) continue;
+    const amount =
+      target.amount_sats ||
+      Math.trunc((channel.capacity * cfg.amount_pct) / 100);
+    const maxFeeMsat = Math.round((feePpm * amount) / 1000);
+    if (maxFeeMsat <= 0) continue;
+    // As LNDg sends it: a source must still be at the threshold after
+    // giving the whole amount.
+    const from = sources.filter(
+      s =>
+        s.partner_public_key !== channel.partner_public_key &&
+        percent(s.local + s.pending_out - amount, s.capacity) >=
+          cfg.source_outbound_pct
+    );
+    if (!from.length) continue;
+    plans.push({
+      to_id: channel.id,
+      to_alias: channel.alias,
+      to_public_key: channel.partner_public_key,
+      sources: from.map(s => s.id),
+      source_aliases: from.map(s => s.alias),
+      amount,
+      fee_ppm: feePpm,
+      max_fee_msat: maxFeeMsat,
+      inbound_pct: inbound,
+      can,
+    });
+  }
+  return plans
+    .sort((a, b) => b.can - a.can)
+    .map(plan => {
+      const result: TargetPlan & { can?: number } = { ...plan };
+      delete result.can;
+      return result;
+    });
+};
+
+/**
+ * Targets still waiting after their last attempt: a failed one waits
+ * wait_minutes from when it ended, a successful one doesn't (LNDg).
+ */
+export const waitingTargets = (
+  attempts: { target: string; at: number; ok: boolean }[],
+  waitMinutes: number,
+  now: number
+): Set<string> => {
+  const last = new Map<string, { at: number; ok: boolean }>();
+  for (const a of attempts) {
+    const seen = last.get(a.target);
+    if (!seen || a.at >= seen.at) last.set(a.target, a);
+  }
+  const waiting = new Set<string>();
+  for (const [target, a] of last) {
+    if (!a.ok && now - a.at <= waitMinutes * 60 * 1000) waiting.add(target);
+  }
+  return waiting;
+};
+
+/** LNDg's rapid fire: 21 % more after a success, half after a failure. */
+export const nextRapidFire = (
+  amount: number,
+  success: boolean
+): number | null => {
+  if (success) return Math.trunc(amount * 1.21);
+  return amount > 69420 ? Math.trunc(amount / 2) : null;
+};
+
+/** A numeric LND channel id as block x tx x output. */
+export const scidFromNumber = (value: string | number): string => {
+  const id = BigInt(value);
+  const block = id / BigInt(2 ** 40);
+  const tx = (id / BigInt(2 ** 16)) % BigInt(2 ** 24);
+  const out = id % BigInt(2 ** 16);
+  return `${block}x${tx}x${out}`;
+};
+
+/**
+ * Settings imported from charge-lnd (its INI [default] section with
+ * strategy = proportional) and LNDg (LocalSettings AR-* and the channels
+ * with auto_rebalance on), on top of the current config. Modules keep
+ * their on/off and simulation as they are.
+ */
+export const importSettings = (
+  current: AutomationConfig,
+  input: {
+    charge_lnd?: string | null;
+    lndg?: {
+      settings?: Record<string, string | number>;
+      targets?: {
+        chan_id: string | number;
+        ar_in_target?: number;
+        ar_max_cost?: number;
+        ar_amt_target?: number;
+      }[];
+    } | null;
+  }
+): { config: AutomationConfig; notes: string[] } => {
+  const cfg: AutomationConfig = JSON.parse(JSON.stringify(current));
+  const notes: string[] = [];
+
+  if (input.charge_lnd) {
+    const section: Record<string, string> = {};
+    let inDefault = false;
+    for (const raw of input.charge_lnd.split(/\r?\n/)) {
+      const line = raw.replace(/[#;].*$/, '').trim();
+      if (!line) continue;
+      const header = /^\[(.+)\]$/.exec(line);
+      if (header) {
+        inDefault = header[1].trim() === 'default';
+        if (!inDefault) notes.push(`charge-lnd [${header[1]}] not imported`);
+        continue;
+      }
+      const kv = /^([^=]+)=(.*)$/.exec(line);
+      if (inDefault && kv) section[kv[1].trim()] = kv[2].trim();
+    }
+    if (section.strategy && section.strategy !== 'proportional') {
+      notes.push(`charge-lnd strategy ${section.strategy} not supported`);
+    } else {
+      cfg.fees.strategy = 'proportional';
+      if (section.min_fee_ppm) cfg.fees.min_ppm = Number(section.min_fee_ppm);
+      if (section.max_fee_ppm) cfg.fees.max_ppm = Number(section.max_fee_ppm);
+      if (section.base_fee_msat)
+        cfg.fees.base_fee_msat = Number(section.base_fee_msat);
+      cfg.fees.min_change_ppm = section.min_fee_ppm_delta
+        ? Number(section.min_fee_ppm_delta)
+        : 10;
+      cfg.fees.min_hours_between_changes = 0;
+      notes.push('charge-lnd [default] imported');
+    }
+  }
+
+  if (input.lndg) {
+    const s = input.lndg.settings || {};
+    const n = (key: string) =>
+      s[key] !== undefined && s[key] !== '' ? Number(s[key]) : undefined;
+    const r = cfg.rebalance;
+    r.strategy = 'targets';
+    // LNDg looks for work every few seconds; the wait period paces it.
+    r.interval_minutes = Math.min(r.interval_minutes, 5);
+    r.source_outbound_pct = n('AR-Outbound%') ?? r.source_outbound_pct;
+    r.amount_pct = n('AR-Target%') ?? r.amount_pct;
+    r.max_cost_pct = n('AR-MaxCost%') ?? r.max_cost_pct;
+    r.max_fee_ppm = n('AR-MaxFeeRate') ?? r.max_fee_ppm;
+    r.wait_minutes = n('AR-WaitPeriod') ?? r.wait_minutes;
+    r.attempt_minutes = n('AR-Time') ?? r.attempt_minutes;
+    if (n('AR-Variance')) notes.push('LNDg AR-Variance not imported (0 here)');
+    r.targets = (input.lndg.targets || []).map(t => ({
+      id: scidFromNumber(t.chan_id),
+      ...(t.ar_in_target != null ? { inbound_target_pct: t.ar_in_target } : {}),
+      ...(t.ar_max_cost != null ? { max_cost_pct: t.ar_max_cost } : {}),
+      ...(t.ar_amt_target ? { amount_sats: t.ar_amt_target } : {}),
+    }));
+    notes.push(`LNDg: ${r.targets.length} targets imported`);
+  }
+
+  return { config: sanitizeConfig(cfg), notes };
 };
 
 /**

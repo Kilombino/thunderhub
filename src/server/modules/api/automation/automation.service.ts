@@ -32,8 +32,13 @@ import {
   feeWithinBudget,
   FeeProposal,
   idleChannels,
+  importSettings,
+  nextRapidFire,
   openDecision,
   planRebalances,
+  planTargetRebalances,
+  TargetPlan,
+  waitingTargets,
   proposeFees,
   rankCandidates,
   sanitizeConfig,
@@ -68,6 +73,8 @@ type LogRow = {
 
 type Snapshot = {
   pubkey: string;
+  /** The peer's fee (ppm) towards us on each channel, from the graph. */
+  peerFees: Map<string, number>;
   channels: any[];
   feeRates: Map<string, { ppm: number; base_msat: number }>;
   aliases: Map<string, string>;
@@ -75,6 +82,12 @@ type Snapshot = {
   onchain: number;
   height: number;
 };
+
+/** Sats in a channel's outgoing (or incoming) HTLCs. */
+const pendingSum = (channel: any, outgoing: boolean): number =>
+  (channel.pending_payments || [])
+    .filter((p: any) => !!p.is_outgoing === outgoing)
+    .reduce((sum: number, p: any) => sum + (p.tokens || 0), 0);
 
 /** Block height of a channel from its id (block x tx x output). */
 const channelBlock = (id: string) => Number((id || '').split('x')[0]) || 0;
@@ -274,8 +287,17 @@ export class AutomationService {
         { ppm: f.fee_rate, base_msat: Number(f.base_fee_mtokens) || 0 },
       ])
     );
+    const peerFees = new Map<string, number>();
+    for (const channel of graph.channels as any[]) {
+      const theirs = (channel.policies || []).find(
+        (p: any) => p.public_key && p.public_key !== info.public_key
+      );
+      if (theirs && typeof theirs.fee_rate === 'number')
+        peerFees.set(channel.id, theirs.fee_rate);
+    }
     return {
       pubkey: info.public_key,
+      peerFees,
       channels,
       feeRates,
       aliases,
@@ -330,8 +352,16 @@ export class AutomationService {
       snap.channels.map(c => ({
         id: c.id,
         alias: this.alias(snap, c.partner_public_key),
-        local: c.local_balance,
-        remote: c.remote_balance,
+        // charge-lnd's totals: balance, HTLCs in flight on each side and
+        // the commitment fee on the side of who opened the channel.
+        local:
+          c.local_balance +
+          pendingSum(c, true) +
+          (c.is_partner_initiated ? 0 : c.commit_transaction_fee || 0),
+        remote:
+          c.remote_balance +
+          pendingSum(c, false) +
+          (c.is_partner_initiated ? c.commit_transaction_fee || 0 : 0),
         active: c.is_active,
         current_ppm: snap.feeRates.get(c.id)?.ppm ?? 0,
         current_base_msat: snap.feeRates.get(c.id)?.base_msat ?? 0,
@@ -370,6 +400,106 @@ export class AutomationService {
     );
   }
 
+  /** LNDg-style plans: the chosen targets that need filling now. */
+  private targetPlans(
+    snap: Snapshot,
+    cfg: AutomationConfig,
+    log: LogRow[]
+  ): TargetPlan[] {
+    const attempts = log
+      .filter(
+        row =>
+          row.module === 'rebalance' &&
+          ['rebalance', 'no_route'].includes(row.action) &&
+          (row.simulated === '1') === cfg.simulate
+      )
+      .map(row => ({
+        target: row.target.split(' → ').pop() || row.target,
+        at: Date.parse(row.at),
+        ok: row.ok === '1' && row.action === 'rebalance',
+      }));
+    const waiting = waitingTargets(
+      attempts,
+      cfg.rebalance.wait_minutes,
+      Date.now()
+    );
+    return planTargetRebalances(
+      snap.channels.map(c => ({
+        id: c.id,
+        alias: this.alias(snap, c.partner_public_key),
+        partner_public_key: c.partner_public_key,
+        capacity: c.capacity,
+        local: c.local_balance,
+        remote: c.remote_balance,
+        pending_out: pendingSum(c, true),
+        pending_in: pendingSum(c, false),
+        active: c.is_active,
+        private: !!c.is_private,
+        fee_ppm: snap.feeRates.get(c.id)?.ppm ?? 0,
+        peer_fee_ppm: snap.peerFees.get(c.id) ?? 0,
+      })),
+      cfg.rebalance,
+      waiting
+    );
+  }
+
+  /** Every chosen target, and why it is or isn't filled now. */
+  private targetStatus(
+    snap: Snapshot,
+    cfg: AutomationConfig,
+    plans: TargetPlan[]
+  ) {
+    const planned = new Set(plans.map(p => p.to_id));
+    return cfg.rebalance.targets.map(target => {
+      const c = snap.channels.find(ch => ch.id === target.id);
+      const inboundTarget =
+        target.inbound_target_pct ?? cfg.rebalance.default_inbound_target_pct;
+      if (!c) {
+        return {
+          id: target.id,
+          alias: target.id,
+          inbound_pct: 0,
+          inbound_target_pct: inboundTarget,
+          fee_ppm: 0,
+          peer_fee_ppm: 0,
+          max_cost_pct: target.max_cost_pct ?? cfg.rebalance.max_cost_pct,
+          state: 'missing',
+        };
+      }
+      const inbound = Math.floor(
+        ((c.remote_balance + pendingSum(c, false)) * 100) / c.capacity
+      );
+      const fee = snap.feeRates.get(c.id)?.ppm ?? 0;
+      const peerFee = snap.peerFees.get(c.id) ?? 0;
+      const maxCost = target.max_cost_pct ?? cfg.rebalance.max_cost_pct;
+      const rate = Math.min(
+        cfg.rebalance.max_fee_ppm,
+        Math.trunc(fee * (maxCost / 100))
+      );
+      const state = planned.has(c.id)
+        ? 'plan'
+        : !c.is_active
+          ? 'inactive'
+          : c.is_private && !cfg.rebalance.include_private
+            ? 'private'
+            : inbound < inboundTarget
+              ? 'full'
+              : rate <= 0 || rate <= peerFee
+                ? 'fee'
+                : 'waiting';
+      return {
+        id: c.id,
+        alias: this.alias(snap, c.partner_public_key),
+        inbound_pct: inbound,
+        inbound_target_pct: inboundTarget,
+        fee_ppm: fee,
+        peer_fee_ppm: peerFee,
+        max_cost_pct: maxCost,
+        state,
+      };
+    });
+  }
+
   private candidates(snap: Snapshot, cfg: AutomationConfig): Candidate[] {
     const peers = new Set(snap.channels.map(c => c.partner_public_key));
     return rankCandidates(
@@ -401,14 +531,42 @@ export class AutomationService {
     const forwards = await this.lastForwards(lnd, Math.max(30, cfg.idle.days));
 
     const spent = this.spentToday(log, cfg.simulate);
-    const rebalances = this.rebalancePlans(snap, cfg).map(plan => ({
-      ...plan,
-      fee_allowed: feeWithinBudget(
-        plan.max_fee,
-        cfg.rebalance.daily_budget_sats,
-        spent
-      ),
-    }));
+    const targetPlans =
+      cfg.rebalance.strategy === 'targets'
+        ? this.targetPlans(snap, cfg, log)
+        : [];
+    const rebalances =
+      cfg.rebalance.strategy === 'targets'
+        ? targetPlans.map(plan => ({
+            from_id: plan.sources[0],
+            from_alias:
+              plan.source_aliases[0] +
+              (plan.sources.length > 1 ? ` (+${plan.sources.length - 1})` : ''),
+            to_id: plan.to_id,
+            to_alias: plan.to_alias,
+            amount: plan.amount,
+            max_fee_ppm: plan.fee_ppm,
+            max_fee: plan.max_fee_msat / 1000,
+            fee_allowed: feeWithinBudget(
+              plan.max_fee_msat / 1000,
+              cfg.rebalance.daily_budget_sats,
+              spent
+            ),
+            sources: plan.source_aliases,
+            inbound_pct: plan.inbound_pct,
+          }))
+        : this.rebalancePlans(snap, cfg).map(plan => ({
+            ...plan,
+            fee_allowed: feeWithinBudget(
+              plan.max_fee,
+              cfg.rebalance.daily_budget_sats,
+              spent
+            ),
+          }));
+    const targets =
+      cfg.rebalance.strategy === 'targets'
+        ? this.targetStatus(snap, cfg, targetPlans)
+        : [];
 
     const lastForward: Record<string, number> = {};
     for (const f of forwards) {
@@ -472,6 +630,7 @@ export class AutomationService {
     return {
       fees: this.feeProposals(snap, cfg, log),
       rebalances,
+      targets,
       candidates: this.candidates(snap, cfg).map(c => ({
         ...c,
         updated_at: c.updated_at || undefined,
@@ -687,6 +846,9 @@ export class AutomationService {
   }
 
   private async runRebalance(lnd: any, snap: Snapshot, cfg: AutomationConfig) {
+    if (cfg.rebalance.strategy === 'targets') {
+      return this.runTargetRebalance(lnd, snap, cfg);
+    }
     const plans = this.rebalancePlans(snap, cfg);
     const log = await this.rows(snap.pubkey, dayStart(Date.now()));
     let spent = this.spentToday(log, cfg.simulate);
@@ -792,6 +954,169 @@ export class AutomationService {
         `Rebalanceo automático: ${done} hechos, ${spent} sats de comisión hoy.`
       );
     }
+  }
+
+  /**
+   * LNDg's auto-rebalancer: one payment to ourselves per target that needs
+   * it, leaving through any of the sources and coming back through the
+   * target's peer, within the fee limit; with rapid fire, again 21 % bigger
+   * after a success or half after a failure. Simulated: a route search per
+   * source (no payment), logged with its fee.
+   */
+  private async runTargetRebalance(
+    lnd: any,
+    snap: Snapshot,
+    cfg: AutomationConfig
+  ) {
+    const log = await this.rows(snap.pubkey, Date.now() - DAY);
+    let spent = this.spentToday(log, cfg.simulate);
+    const plans = this.targetPlans(snap, cfg, log);
+    let done = 0;
+    for (const plan of plans) {
+      let amount = plan.amount;
+      let feeMsat = plan.max_fee_msat;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const budget = feeWithinBudget(
+          feeMsat / 1000,
+          cfg.rebalance.daily_budget_sats,
+          spent
+        );
+        const target = `${plan.sources.length} sources → ${plan.to_id}`;
+        const what = `${amount} sats → ${plan.to_alias} (inbound ${plan.inbound_pct} %), limit ${plan.fee_ppm} ppm`;
+        if (budget <= 0) {
+          await this.record(snap.pubkey, cfg.simulate, {
+            module: 'rebalance',
+            action: 'skipped',
+            target,
+            detail: `${what}: daily budget used`,
+          });
+          break;
+        }
+        const limitMsat = Math.min(feeMsat, Math.floor(budget * 1000));
+        let ok = false;
+        let fee = 0;
+        let via = '';
+        let failure = '';
+        if (cfg.simulate) {
+          for (const [index, source] of plan.sources.slice(0, 10).entries()) {
+            try {
+              const { route }: any = await getRouteToDestination({
+                lnd,
+                destination: snap.pubkey,
+                tokens: amount,
+                outgoing_channel: source,
+                incoming_peer: plan.to_public_key,
+                max_fee_mtokens: String(limitMsat),
+              });
+              if (route) {
+                ok = true;
+                fee = route.fee;
+                via = plan.source_aliases[index];
+                break;
+              }
+            } catch {
+              // no route through this source
+            }
+          }
+          failure = 'no route';
+        } else {
+          try {
+            const { request }: any = await createInvoice({
+              lnd,
+              tokens: amount,
+              description: 'ThunderHub automatic rebalance',
+              expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+            });
+            const paid: any = await payViaPaymentRequest({
+              lnd,
+              request,
+              outgoing_channels: plan.sources,
+              incoming_peer: plan.to_public_key,
+              max_fee_mtokens: String(limitMsat),
+              // As LNDg: multi-part allowed (LND's default of 16 parts)
+              // and the attempt's time minus 5 seconds.
+              max_paths: 16,
+              pathfinding_timeout: Math.max(
+                10000,
+                cfg.rebalance.attempt_minutes * 60 * 1000 - 5000
+              ),
+            } as any);
+            ok = true;
+            fee = Number(paid.fee || 0);
+            via = paid.hops?.[0]?.channel || '';
+          } catch (error: any) {
+            failure = JSON.stringify(error?.[1] || error?.message || error);
+          }
+        }
+        await this.record(snap.pubkey, cfg.simulate, {
+          module: 'rebalance',
+          action: ok ? 'rebalance' : 'no_route',
+          target,
+          detail: ok
+            ? `${what}: ${cfg.simulate ? 'route found' : 'paid'} via ${via}, fee ${fee} sats`
+            : `${what}: ${failure}`,
+          cost: ok ? fee : 0,
+          ok,
+        });
+        if (ok) {
+          spent += fee;
+          done++;
+        }
+        // A simulation stops at the first attempt: the balances don't move.
+        if (cfg.simulate || !cfg.rebalance.rapid_fire) break;
+        const next = nextRapidFire(amount, ok);
+        if (!next) break;
+        feeMsat = Math.round((feeMsat * next) / amount);
+        amount = next;
+        if (ok) {
+          // Stop once the target no longer needs it.
+          const fresh = await this.snapshot(lnd);
+          const still = this.targetPlans(fresh, cfg, []).find(
+            p => p.to_id === plan.to_id
+          );
+          if (!still) break;
+        }
+      }
+    }
+    await this.record(snap.pubkey, cfg.simulate, {
+      module: 'rebalance',
+      action: 'run',
+      detail: `${plans.length} targets to fill, ${done} ${cfg.simulate ? 'would go' : 'done'}, ${spent} sats ${cfg.simulate ? 'simulated' : 'spent'} today`,
+    });
+    if (done && !cfg.simulate) {
+      await this.alert(
+        snap.pubkey,
+        cfg,
+        `Rebalanceo automático: ${done} hechos, ${spent} sats de comisión hoy.`
+      );
+    }
+  }
+
+  async importFrom(
+    accountId: string,
+    chargeLnd?: string | null,
+    lndg?: string | null
+  ): Promise<{ state: AutomationState; notes: string[] }> {
+    const pubkey = await this.pubkey(accountId);
+    let lndgData = null;
+    if (lndg && lndg.trim()) {
+      try {
+        lndgData = JSON.parse(lndg);
+      } catch {
+        throw new Error('The LNDg data is not valid JSON');
+      }
+    }
+    const { config, notes } = importSettings(await this.config(pubkey), {
+      charge_lnd: chargeLnd,
+      lndg: lndgData,
+    });
+    const state = await this.save(accountId, JSON.stringify(config));
+    await this.record(pubkey, config.simulate, {
+      module: 'settings',
+      action: 'import',
+      detail: notes.join('; '),
+    });
+    return { state, notes };
   }
 
   private async runOpens(lnd: any, snap: Snapshot, cfg: AutomationConfig) {

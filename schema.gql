@@ -107,6 +107,11 @@ type AutomationIdleChannel {
   suggestion: String!
 }
 
+type AutomationImportResult {
+  notes: [String!]!
+  state: AutomationState!
+}
+
 type AutomationLogEntry {
   action: String!
   at: String!
@@ -126,6 +131,7 @@ type AutomationPreview {
   rebalances: [AutomationRebalancePlan!]!
   reserve: AutomationReserve!
   summary: AutomationSummary!
+  targets: [AutomationTargetStatus!]!
 }
 
 type AutomationRebalancePlan {
@@ -135,8 +141,12 @@ type AutomationRebalancePlan {
   fee_allowed: Float!
   from_alias: String!
   from_id: String!
+  inbound_pct: Int
   max_fee: Float!
   max_fee_ppm: Int!
+
+  """Targets strategy: every channel it may leave through"""
+  sources: [String!]
   to_alias: String!
   to_id: String!
 }
@@ -176,6 +186,19 @@ type AutomationSummary {
 
   """Simulated: what rebalancing would cost"""
   simulated_cost_30d: Float!
+}
+
+type AutomationTargetStatus {
+  alias: String!
+  fee_ppm: Int!
+  id: String!
+  inbound_pct: Int!
+  inbound_target_pct: Float!
+  max_cost_pct: Float!
+  peer_fee_ppm: Int!
+
+  """plan, waiting, full, fee, inactive, private or missing"""
+  state: String!
 }
 
 input BakeSuperMacaroonInput {
@@ -789,6 +812,7 @@ type Mutation {
   deleteTelegramAlerts: Boolean!
   executeTrade(input: ExecuteTradeInput!): ExecuteTradeResult!
   fetchLnUrl(url: String!): LnUrlRequest!
+  importAutomation(charge_lnd: String, lndg: String): AutomationImportResult!
   keysend(destination: String, message: String, tokens: Float!): PayInvoice!
   lnUrlAuth(url: String!): AuthResponse!
   lnUrlChannel(callback: String!, k1: String!, uri: String!): String!
