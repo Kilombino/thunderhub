@@ -138,6 +138,7 @@ export const channels = {
     forceStarted: 'Force close started',
   },
   closeSplice: {
+    nothingBack: 'Nothing comes back: your side of this channel is empty.',
     option: 'Close and put it into another channel (splice-in)',
     optionHelp:
       'Cooperative close to the wallet; when it has 1 confirmation, exactly that coin goes into the channel you choose.',

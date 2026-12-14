@@ -139,6 +139,12 @@ export const CloseIntoChannel = ({
         </span>
       </div>
 
+      {back.amount <= 0 && (
+        <p className="text-xs text-destructive">
+          {t('channels.closeSplice.nothingBack')}
+        </p>
+      )}
+
       <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
         {t('channels.closeSplice.target')}
         <NativeSelect
@@ -248,7 +254,9 @@ export const CloseIntoChannel = ({
         </div>
       ) : (
         <Button
-          disabled={!channel || (!closeFeeRate && !closeTarget)}
+          disabled={
+            !channel || back.amount <= 0 || (!closeFeeRate && !closeTarget)
+          }
           onClick={() => setConfirming(true)}
         >
           {t('channels.closeSplice.button')}

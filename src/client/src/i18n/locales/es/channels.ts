@@ -141,6 +141,7 @@ export const channels: PartialMessages['channels'] = {
     forceStarted: 'Cierre forzado iniciado',
   },
   closeSplice: {
+    nothingBack: 'No vuelve nada: tu lado de este canal está vacío.',
     option: 'Cerrar y meter en otro canal (splice-in)',
     optionHelp:
       'Cierre cooperativo a la cartera; cuando tenga 1 confirmación, esa moneda exacta entra en el canal que elijas.',
