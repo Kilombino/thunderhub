@@ -1,0 +1,33 @@
+export const splicings = {
+  title: 'Splicings',
+  intro:
+    'Every splice of each channel, walked on chain from its first funding transaction: capacity before and after, fee and transaction, so everything adds up.',
+  totals: '{count} splices ({in} in, {out} out) · {fees} sats in fees',
+  summary: '{count} splices · {from} → {to} sats · {fees} sats in fees',
+  filter: 'Peer, channel or txid',
+  showClosed: 'Closed too',
+  empty: 'No splices yet.',
+  open: 'Open',
+  closed: 'Closed',
+  columns: {
+    date: 'Date',
+    type: 'Type',
+    amount: 'Change',
+    capacity: 'Capacity',
+    fee: 'Fee (tx)',
+    by: 'Started by',
+    tx: 'Transaction',
+  },
+  in: 'Splice-in',
+  out: 'Splice-out',
+  unknown: '?',
+  unconfirmed: 'Unconfirmed',
+  approximate: 'Funding output guessed by script type',
+  closedBy: 'Closed by',
+  by: {
+    local: 'You',
+    remote: 'Peer',
+    both: 'Both',
+    unknown: '—',
+  },
+};

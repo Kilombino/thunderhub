@@ -207,4 +207,18 @@ export const splice: PartialMessages['splice'] = {
     peer_disconnected: 'El peer se desconectó durante el splice.',
     unknown: 'No es posible: {code}',
   },
+  chooser: {
+    title: 'Meter en un canal (splice-in)',
+    intro: 'Elige el canal que recibe las monedas.',
+    fromClosed:
+      'Del canal con {peer} volvieron {amount}. Elige a qué canal añadirlos.',
+    filter: 'Filtrar por nodo',
+    none: 'Ahora no se puede redimensionar ningún canal (el otro nodo tiene que admitir splicing y estar conectado).',
+    private: 'privado',
+  },
+  icon: {
+    unsupported: 'El otro nodo no admite splicing',
+    offline: 'El otro nodo está desconectado: ahora no se puede redimensionar',
+    pending: 'Hay un splice en curso',
+  },
 };

@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCloseChannelMutation } from '@/graphql/mutations/__generated__/closeChannel.generated';
 import { useBitcoinFees } from '@/hooks/UseBitcoinFees';
 import { useConfigState } from '@/context/ConfigContext';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { getErrorContent } from '../../../utils/error';
+import { t } from '@/i18n';
 
 type CloseChannelProps = {
   channelId: string;
@@ -18,7 +18,11 @@ type CloseChannelProps = {
   callback?: () => void;
 };
 
-export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
+export const CloseChannel = ({
+  channelId,
+  channelName,
+  callback,
+}: CloseChannelProps) => {
   const { fetchFees } = useConfigState();
   const { fast, halfHour, hour, minimum, dontShow } = useBitcoinFees();
 
@@ -29,7 +33,9 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
 
   const [closeChannel, { loading }] = useCloseChannelMutation({
     onCompleted: () => {
-      toast.success('Channel Closed');
+      toast.success(
+        isForce ? t('channels.close.forceStarted') : t('channels.close.started')
+      );
       setIsConfirmed(false);
       callback?.();
     },
@@ -75,9 +81,9 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
     const seen = new Set<number>();
     const options: { value: string; label: string }[] = [];
     const entries = [
-      { value: 'fast', rate: fast, label: 'Fastest' },
-      { value: 'half', rate: halfHour, label: '30 min' },
-      { value: 'hour', rate: hour, label: '1 hour' },
+      { value: 'fast', rate: fast, label: t('channels.close.fastest') },
+      { value: 'half', rate: halfHour, label: t('channels.close.halfHour') },
+      { value: 'hour', rate: hour, label: t('channels.close.hour') },
     ];
     for (const e of entries) {
       if (!seen.has(e.rate)) {
@@ -90,26 +96,46 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Force close toggle */}
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-medium text-muted-foreground">
-            Force Close
-          </span>
-          {isForce && (
-            <span className="text-xs text-destructive">
-              Force closing can take days and may result in higher fees.
-            </span>
-          )}
-        </div>
-        <Switch
-          checked={isForce}
-          onCheckedChange={v => {
-            if (v) setAmount(undefined);
-            setIsForce(v);
-          }}
-        />
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-semibold">
+          {t('channels.close.title', { peer: channelName })}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {isForce
+            ? t('channels.close.forceHelp')
+            : t('channels.close.coopHelp')}
+        </span>
       </div>
+
+      {/* Cooperative by default; force close is the second, warned choice. */}
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        className="w-full"
+        value={isForce ? 'force' : 'coop'}
+        onValueChange={value => {
+          if (!value) return;
+          const force = value === 'force';
+          if (force) setAmount(undefined);
+          setIsForce(force);
+          setIsConfirmed(false);
+        }}
+      >
+        <ToggleGroupItem value="coop" className="flex-1">
+          {t('channels.close.coop')}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="force" className="flex-1">
+          {t('channels.close.force')}
+        </ToggleGroupItem>
+      </ToggleGroup>
+
+      {isForce && (
+        <div className="flex items-start gap-2 rounded border border-destructive/40 p-2 text-xs text-destructive">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          {t('channels.close.forceWarning')}
+        </div>
+      )}
 
       {!isForce && (
         <>
@@ -119,7 +145,7 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-muted-foreground">
-                Fee{' '}
+                {t('channels.close.fee')}{' '}
                 {fetchFees && !dontShow && (
                   <Badge variant="secondary" className="ml-1.5">
                     min {minimum} sat/vB
@@ -140,8 +166,12 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
                 {fetchFees && !dontShow && (
                   <ToggleGroupItem value="auto">Auto</ToggleGroupItem>
                 )}
-                <ToggleGroupItem value="fee">Fee</ToggleGroupItem>
-                <ToggleGroupItem value="target">Target</ToggleGroupItem>
+                <ToggleGroupItem value="fee">
+                  {t('channels.close.feeRate')}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="target">
+                  {t('channels.close.target')}
+                </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
@@ -172,10 +202,14 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
             ) : (
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-muted-foreground">
-                  {feeType === 'target' ? 'Target Blocks' : 'Fee (sats/vByte)'}
+                  {feeType === 'target'
+                    ? t('channels.close.targetBlocks')
+                    : t('channels.close.feeSatsVbyte')}
                 </label>
                 <Input
-                  placeholder={feeType === 'target' ? 'Blocks' : 'sats/vByte'}
+                  placeholder={
+                    feeType === 'target' ? t('channels.close.blocks') : 'sat/vB'
+                  }
                   type="number"
                   value={amount != null && amount > 0 ? amount : ''}
                   onChange={e => setAmount(Number(e.target.value))}
@@ -194,7 +228,7 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
             disabled={loading}
             onClick={() => setIsConfirmed(false)}
           >
-            Cancel
+            {t('channels.close.cancel')}
           </Button>
           <Button
             variant="destructive"
@@ -205,7 +239,7 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
             {loading ? (
               <Loader2 className="animate-spin" size={16} />
             ) : (
-              'Confirm Close'
+              t('channels.close.confirm')
             )}
           </Button>
         </div>
@@ -216,7 +250,10 @@ export const CloseChannel = ({ channelId, callback }: CloseChannelProps) => {
           className="mt-1 w-full"
           onClick={() => setIsConfirmed(true)}
         >
-          Close Channel <ChevronRight size={18} />
+          {isForce
+            ? t('channels.close.forceButton')
+            : t('channels.close.button')}{' '}
+          <ChevronRight size={18} />
         </Button>
       )}
     </div>

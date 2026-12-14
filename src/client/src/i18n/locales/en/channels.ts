@@ -93,6 +93,10 @@ export const channels = {
   },
   closed: {
     empty: 'No closed channels found',
+    reuse: 'Reuse',
+    reuseHelp:
+      'Put what this channel returned into another channel (splice-in)',
+    spliceIn: 'Into a channel',
     types: {
       breach: 'Breach',
       cooperative: 'Cooperative',
@@ -106,5 +110,31 @@ export const channels = {
     opening: 'Opening',
     closing: 'Closing',
     blocks: '{blocks} blocks',
+  },
+  close: {
+    tooltip: 'Close channel',
+    title: 'Close channel with {peer}',
+    coop: 'Cooperative',
+    force: 'Force close',
+    coopHelp:
+      'Both nodes agree and sign the close: your part is back in the wallet after one confirmation.',
+    forceHelp: 'Closes without the peer: your part stays locked for days.',
+    forceWarning:
+      'Force close: your coins stay locked until the delay of the channel ends (days) and the fees can be higher. Only if the peer does not answer.',
+    fastest: 'Fastest',
+    halfHour: '30 min',
+    hour: '1 hour',
+    fee: 'Fee',
+    feeRate: 'sat/vB',
+    target: 'Blocks',
+    targetBlocks: 'Target blocks',
+    feeSatsVbyte: 'Fee (sat/vB)',
+    blocks: 'Blocks',
+    cancel: 'Cancel',
+    confirm: 'Confirm close',
+    button: 'Close cooperatively',
+    forceButton: 'Force close',
+    started: 'Cooperative close started',
+    forceStarted: 'Force close started',
   },
 };

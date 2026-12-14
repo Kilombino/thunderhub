@@ -97,6 +97,9 @@ export const channels: PartialMessages['channels'] = {
   },
   closed: {
     empty: 'No hay canales cerrados',
+    reuse: 'Reutilizar',
+    reuseHelp: 'Meter lo que devolvió este canal en otro canal (splice-in)',
+    spliceIn: 'Meter en un canal',
     types: {
       breach: 'Incumplimiento',
       cooperative: 'Cooperativo',
@@ -110,5 +113,31 @@ export const channels: PartialMessages['channels'] = {
     opening: 'Abriendo',
     closing: 'Cerrando',
     blocks: '{blocks} bloques',
+  },
+  close: {
+    tooltip: 'Cerrar canal',
+    title: 'Cerrar canal con {peer}',
+    coop: 'Cooperativo',
+    force: 'Forzado',
+    coopHelp:
+      'Los dos nodos se ponen de acuerdo y firman el cierre: tu parte vuelve a la cartera tras una confirmación.',
+    forceHelp: 'Cierra sin el otro nodo: tu parte queda bloqueada días.',
+    forceWarning:
+      'Cierre forzado: tus monedas quedan bloqueadas hasta que acabe el plazo del canal (días) y las comisiones pueden ser más altas. Solo si el otro nodo no responde.',
+    fastest: 'Lo antes posible',
+    halfHour: '30 min',
+    hour: '1 hora',
+    fee: 'Comisión',
+    feeRate: 'sat/vB',
+    target: 'Bloques',
+    targetBlocks: 'Bloques objetivo',
+    feeSatsVbyte: 'Comisión (sat/vB)',
+    blocks: 'Bloques',
+    cancel: 'Cancelar',
+    confirm: 'Confirmar cierre',
+    button: 'Cerrar cooperativamente',
+    forceButton: 'Forzar cierre',
+    started: 'Cierre cooperativo iniciado',
+    forceStarted: 'Cierre forzado iniciado',
   },
 };

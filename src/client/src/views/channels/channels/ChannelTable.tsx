@@ -53,7 +53,7 @@ import { useAccount } from '../../../hooks/UseAccount';
 import { config } from '@/config/thunderhubConfig';
 import { t } from '@/i18n';
 import { ChannelDetails } from './ChannelDetails';
-import { SpliceChannelByPoint } from '../splice/SpliceView';
+import { SpliceChannelByPoint, useSpliceStatus } from '../splice/SpliceView';
 import { defaultHiddenColumns } from './helpers';
 import { VisibilityState } from '@tanstack/react-table';
 import { Asset, REMOTE_COLOR } from '../types';
@@ -239,6 +239,16 @@ export const ChannelTable = ({
     []
   );
 
+  // Whether each channel can be resized now (splice_status from LND).
+  const { data: spliceData } = useSpliceStatus();
+  const spliceStatus = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of spliceData?.getSpliceStatus.channels || []) {
+      map.set(c.channel_point, c.splice_status);
+    }
+    return map;
+  }, [spliceData]);
+
   const uniqueAssets = useMemo(() => {
     const allChannels = data?.getChannels || [];
     const channelData = assetOnly
@@ -352,29 +362,60 @@ export const ChannelTable = ({
             <Edit size={14} />
           </button>
         ),
-        spliceAction: (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                className="inline-flex items-center justify-center border-none bg-transparent p-0 text-inherit cursor-pointer hover:text-orange-400"
-                onClick={() =>
-                  setChannel({
-                    channel: c.id,
-                    action: 'splice',
-                    channelPoint: `${c.transaction_id}:${c.transaction_vout}`,
-                    name:
-                      c.partner_node_info.node?.alias || t('channels.unknown'),
-                  })
-                }
-              >
-                <Scaling size={14} />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{t('splice.actionTooltip')}</TooltipContent>
-          </Tooltip>
-        ),
+        spliceAction: (() => {
+          const point = `${c.transaction_id}:${c.transaction_vout}`;
+          const status = spliceStatus.get(point);
+          const unsupported = status === 'peer_unsupported';
+          const offline = status === 'peer_offline';
+          const tip = unsupported
+            ? t('splice.icon.unsupported')
+            : offline
+              ? t('splice.icon.offline')
+              : status === 'pending'
+                ? t('splice.icon.pending')
+                : t('splice.actionTooltip');
+          return (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  className={`relative inline-flex items-center justify-center border-none bg-transparent p-0 text-inherit ${
+                    unsupported
+                      ? 'cursor-not-allowed text-muted-foreground/60'
+                      : offline
+                        ? 'cursor-pointer text-muted-foreground hover:text-orange-400'
+                        : 'cursor-pointer hover:text-orange-400'
+                  }`}
+                  aria-disabled={unsupported}
+                  data-splice-status={status || 'unknown'}
+                  onClick={() => {
+                    if (unsupported) return;
+                    setChannel({
+                      channel: c.id,
+                      action: 'splice',
+                      channelPoint: point,
+                      name:
+                        c.partner_node_info.node?.alias ||
+                        t('channels.unknown'),
+                    });
+                  }}
+                >
+                  <Scaling size={14} />
+                  {unsupported && (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute left-1/2 top-1/2 h-[2px] w-[20px] -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded bg-current"
+                    />
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{tip}</TooltipContent>
+            </Tooltip>
+          );
+        })(),
         closeAction: (
           <button
+            title={t('channels.close.tooltip')}
+            aria-label={t('channels.close.tooltip')}
             className="inline-flex items-center justify-center border-none bg-transparent p-0 text-inherit cursor-pointer hover:text-orange-400"
             onClick={() =>
               setChannel({
@@ -523,7 +564,7 @@ export const ChannelTable = ({
         ),
       };
     });
-  }, [data, assetOnly, chartColors, uniqueAssets]);
+  }, [data, assetOnly, chartColors, uniqueAssets, spliceStatus]);
 
   const columns = useMemo(
     () => [

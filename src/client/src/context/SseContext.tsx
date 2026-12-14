@@ -14,8 +14,12 @@ type Connection = {
   cleanup: () => void;
 };
 
+type Listener = (data: any) => void;
+
 type Context = {
   connect: () => Connection;
+  /** Called for every event of that name, even several in one render. */
+  subscribe: (event: string, listener: Listener) => () => void;
   getLastMessage: (forEvent: string) => any;
   getError: () => any;
   getStatus: () => Status;
@@ -29,6 +33,15 @@ const SseProvider: FC<{ children?: ReactNode }> = ({ children }) => {
   const [status, setStatus] = useState<Status>('disconnected');
   const [error, setError] = useState<any>(undefined);
   const [lastMessages, setLastMessages] = useState<Record<string, any>>({});
+  const listeners = useRef(new Map<string, Set<Listener>>());
+
+  const subscribe = useCallback((event: string, listener: Listener) => {
+    if (!listeners.current.has(event)) listeners.current.set(event, new Set());
+    listeners.current.get(event)?.add(listener);
+    return () => {
+      listeners.current.get(event)?.delete(listener);
+    };
+  }, []);
 
   const connect = useCallback(() => {
     const cleanup = () => {
@@ -60,6 +73,16 @@ const SseProvider: FC<{ children?: ReactNode }> = ({ children }) => {
         const { event: eventName, data } = parsed;
 
         if (eventName && data) {
+          // XBT fork: hand every event to its listeners. Keeping only the last
+          // message of each name lost events that arrived together (two
+          // invoices, or a transaction and its confirmation).
+          listeners.current.get(eventName)?.forEach(listener => {
+            try {
+              listener(data);
+            } catch {
+              // a listener's error must not stop the others
+            }
+          });
           setLastMessages(state => ({
             ...state,
             [eventName]: data,
@@ -88,6 +111,7 @@ const SseProvider: FC<{ children?: ReactNode }> = ({ children }) => {
     <SseContext.Provider
       value={{
         connect,
+        subscribe,
         getLastMessage,
         getError,
         getStatus,

@@ -50,4 +50,35 @@ export const settings: PartialMessages['settings'] = {
     fetchPrices: 'Consultar precios fiat',
     displayValues: 'Mostrar importes',
   },
+  telegram: {
+    title: 'Avisos por Telegram',
+    intro:
+      'Este servidor manda los avisos con tu propio bot de Telegram, aunque no tengas la página abierta. Crea un bot con @BotFather y escríbele una vez.',
+    noDatabase:
+      'Los avisos por Telegram necesitan la base de datos (DB_SQLITE_PATH).',
+    token: 'Token del bot',
+    tokenSaved: 'guardado ({hint}); vacío lo conserva',
+    chat: 'Chat id',
+    howTo:
+      'Tu chat id: escribe a @userinfobot. Para un grupo, añade el bot y usa el id del grupo (empieza por -100).',
+    enabled: 'Mandar avisos',
+    language: 'Idioma de los avisos',
+    events: {
+      invoices: 'Cobros Lightning',
+      payments: 'Pagos Lightning',
+      chain_in: 'Recibido on-chain',
+      chain_out: 'Enviado on-chain',
+      channel_open: 'Canales abiertos',
+      channel_close: 'Canales cerrados',
+      splices: 'Splices',
+      forwards: 'Reenvíos',
+    },
+    save: 'Guardar',
+    test: 'Enviar prueba',
+    remove: 'Quitar',
+    removeConfirm: '¿Quitar la configuración de Telegram (token incluido)?',
+    saved: 'Avisos por Telegram guardados',
+    testSent: 'Prueba enviada: mira Telegram',
+    removed: 'Configuración de Telegram quitada',
+  },
 };

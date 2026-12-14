@@ -140,7 +140,8 @@ export const NodeSpliceStatus: FC<{
 const SpliceChannelBody: FC<{
   channel: SpliceChannel;
   onClose: () => void;
-}> = ({ channel, onClose }) => {
+  initialAmount?: number;
+}> = ({ channel, onClose, initialAmount }) => {
   const [withForm] = useState(channel.can_splice);
   return (
     <>
@@ -148,7 +149,13 @@ const SpliceChannelBody: FC<{
         <NodeSpliceStatus enabled={false} channels={[]} />
       )}
       <SpliceChannelSummary channel={channel} />
-      {withForm && <SpliceForm channel={channel} onDone={onClose} />}
+      {withForm && (
+        <SpliceForm
+          channel={channel}
+          onDone={onClose}
+          initialAmount={initialAmount}
+        />
+      )}
     </>
   );
 };
@@ -156,7 +163,8 @@ const SpliceChannelBody: FC<{
 export const SpliceChannelDialog: FC<{
   channel: SpliceChannel | null;
   onClose: () => void;
-}> = ({ channel, onClose }) => (
+  initialAmount?: number;
+}> = ({ channel, onClose, initialAmount }) => (
   <Dialog open={!!channel} onOpenChange={open => !open && onClose()}>
     <DialogContent
       className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
@@ -177,6 +185,7 @@ export const SpliceChannelDialog: FC<{
             key={channel.original_channel_point}
             channel={channel}
             onClose={onClose}
+            initialAmount={initialAmount}
           />
         </>
       )}

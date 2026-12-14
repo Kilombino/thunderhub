@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { t } from '@/i18n';
 
 const refetchTimeMs = 1000 * 1;
+const BALANCE_POLL_MS = 60 * 1000;
 
 const PeerAlias: FC<{ pubkey: string }> = ({ pubkey }) => {
   const { alias } = useNodeDetails(pubkey);
@@ -39,17 +40,24 @@ export const useListener = (disabled?: boolean) => {
 
   const client = useApolloClient();
 
-  useSse(disabled);
+  const { status } = useSse(disabled);
+
+  // Queries asked for since the last refetch: events close together add up
+  // instead of the last one replacing the others.
+  const pendingQueries = useRef<Set<string>>(new Set());
 
   const handleRefetchQueries = useCallback(
     (extra: string[] = []) => {
+      extra.forEach(q => pendingQueries.current.add(q));
       if (!!refetchQueryTimeout.current) {
         clearTimeout(refetchQueryTimeout.current);
       }
 
       refetchQueryTimeout.current = setTimeout(async () => {
+        const queries = [...pendingQueries.current];
+        pendingQueries.current.clear();
         client.refetchQueries({
-          include: ['GetNodeBalances', 'GetNodeInfo', ...extra],
+          include: ['GetNodeBalances', 'GetNodeInfo', ...queries],
         });
       }, refetchTimeMs);
     },
@@ -64,14 +72,53 @@ export const useListener = (disabled?: boolean) => {
     };
   }, []);
 
+  // XBT fork: events sent while the page was not listening (connection lost,
+  // tab asleep) are never repeated, so read the balances again when the
+  // connection comes back, when the tab is shown again and once a minute.
+  const wasConnected = useRef(false);
+  useEffect(() => {
+    if (status === 'connected') {
+      if (wasConnected.current) {
+        handleRefetchQueries(['GetChainTransactions', 'GetUtxos']);
+      }
+      wasConnected.current = true;
+    }
+  }, [status, handleRefetchQueries]);
+
+  useEffect(() => {
+    if (disabled) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') handleRefetchQueries();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        client.refetchQueries({ include: ['GetNodeBalances'] });
+      }
+    }, BALANCE_POLL_MS);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      clearInterval(timer);
+    };
+  }, [disabled, client, handleRefetchQueries]);
+
   const handleInvoice = useCallback(
     (message: any) => {
+      // Balances are read again whatever the notification settings say.
+      handleRefetchQueries(['GetInvoices']);
       if (!invoices) return;
 
       const { tokens, is_confirmed, description, description_hash, received } =
         message;
 
       if (is_confirmed) {
+        toast.success(
+          t('live.invoicePaid', { amount: formatSats(received || tokens) }) +
+            (description ? `\n${description}` : ''),
+          { duration: 10_000 }
+        );
         addEvent({
           title: 'Invoice Paid',
           summary: [{ label: 'Amount', value: formatSats(received) }],
@@ -90,16 +137,23 @@ export const useListener = (disabled?: boolean) => {
           ],
         });
       }
-      handleRefetchQueries(['GetInvoices']);
     },
     [handleRefetchQueries, invoices, addEvent]
   );
 
   const handlePayment = useCallback(
     (message: any) => {
+      handleRefetchQueries(['GetPayments']);
       if (!payments) return;
 
       const { hops, fee, destination, tokens } = message;
+      toast.success(
+        t('live.paymentSent', {
+          amount: formatSats(tokens),
+          fee: formatSats(fee || 0),
+        }),
+        { duration: 8_000 }
+      );
 
       const hopFields: EventField[] = hops.map((h: any, index: number) => ({
         label: `Hop ${index + 1}`,
@@ -117,7 +171,6 @@ export const useListener = (disabled?: boolean) => {
           ...hopFields,
         ],
       });
-      handleRefetchQueries(['GetPayments']);
     },
     [handleRefetchQueries, payments, addEvent]
   );
@@ -170,7 +223,18 @@ export const useListener = (disabled?: boolean) => {
 
   const handleClosed = useCallback(
     (message: any) => {
+      handleRefetchQueries([
+        'GetChannels',
+        'GetPendingChannels',
+        'GetClosedChannels',
+      ]);
       if (!channels) return;
+      toast(
+        t('live.channelClosed', {
+          amount: formatSats(message?.final_local_balance || 0),
+        }),
+        { duration: 10_000, icon: '🔒' }
+      );
 
       const {
         capacity,
@@ -232,19 +296,18 @@ export const useListener = (disabled?: boolean) => {
             : []),
         ],
       });
-
-      handleRefetchQueries([
-        'GetChannels',
-        'GetPendingChannels',
-        'GetClosedChannels',
-      ]);
     },
     [handleRefetchQueries, channels, addEvent]
   );
 
   const handleOpen = useCallback(
     (message: any) => {
+      handleRefetchQueries(['GetChannels', 'GetPendingChannels']);
       if (!channels) return;
+      toast(
+        t('live.channelOpened', { amount: formatSats(message?.capacity || 0) }),
+        { duration: 8_000, icon: '🌱' }
+      );
 
       const {
         id,
@@ -276,7 +339,6 @@ export const useListener = (disabled?: boolean) => {
           { label: 'Remote', value: formatSats(remote_balance) },
         ],
       });
-      handleRefetchQueries(['GetChannels', 'GetPendingChannels']);
     },
     [handleRefetchQueries, channels, addEvent]
   );
@@ -304,12 +366,28 @@ export const useListener = (disabled?: boolean) => {
     (message: any) => {
       const { id, is_outgoing, is_confirmed, tokens, output_addresses } =
         message || {};
-      if (!id || is_outgoing) return;
+      if (!id) return;
       const key = `${id}:${is_confirmed ? 1 : 0}`;
       if (chainSeen.current.has(key)) return;
       chainSeen.current.add(key);
-      handleRefetchQueries(['GetChainTransactions', 'GetUtxos']);
+      // Sends too: the wallet balance and the pending list change with them.
+      handleRefetchQueries([
+        'GetChainTransactions',
+        'GetUtxos',
+        'GetPendingChainTransactions',
+      ]);
       if (!chain) return;
+      if (is_outgoing) {
+        if (is_confirmed) {
+          toast.success(
+            t('live.chainSentConfirmed', {
+              amount: formatSats(Math.abs(tokens || 0)),
+            }),
+            { duration: 8_000 }
+          );
+        }
+        return;
+      }
       const amount = formatSats(tokens);
       addEvent({
         title: is_confirmed

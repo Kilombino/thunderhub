@@ -1,4 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { SpliceInChooser } from '../splice/SpliceInChooser';
 import toast from 'react-hot-toast';
 import { useGetClosedChannelsQuery } from '../../../graphql/queries/__generated__/getClosedChannels.generated';
 import { getErrorContent } from '../../../utils/error';
@@ -14,6 +17,10 @@ import {
 } from '../../../components/generic/helpers';
 
 export const ClosedChannels = () => {
+  const [spliceFrom, setSpliceFrom] = useState<{
+    amount: number;
+    peer: string;
+  } | null>(null);
   const { loading, data } = useGetClosedChannelsQuery({
     onError: error => toast.error(getErrorContent(error)),
   });
@@ -99,6 +106,29 @@ export const ClosedChannels = () => {
         enableSorting: true,
         cell: ({ row }: any) => getTransactionLink(row.original.transaction_id),
       },
+      {
+        id: 'spliceIn',
+        header: t('channels.closed.reuse'),
+        enableSorting: false,
+        cell: ({ row }: any) => {
+          const amount = Number(row.original.final_local_balance || 0);
+          if (amount <= 0) return null;
+          return (
+            <Button
+              variant="outline"
+              size="sm"
+              className="whitespace-nowrap"
+              title={t('channels.closed.reuseHelp')}
+              onClick={() =>
+                setSpliceFrom({ amount, peer: row.original.alias })
+              }
+            >
+              <ArrowUp size={14} />
+              {t('channels.closed.spliceIn')}
+            </Button>
+          );
+        },
+      },
     ],
     []
   );
@@ -116,12 +146,21 @@ export const ClosedChannels = () => {
   }
 
   return (
-    <Table
-      columns={columns}
-      data={tableData}
-      withGlobalSort={true}
-      withSorting={true}
-      filterPlaceholder={t('channels.table.filterPlaceholder')}
-    />
+    <>
+      <Table
+        columns={columns}
+        data={tableData}
+        withGlobalSort={true}
+        withSorting={true}
+        filterPlaceholder={t('channels.table.filterPlaceholder')}
+      />
+      {spliceFrom && (
+        <SpliceInChooser
+          amount={spliceFrom.amount}
+          from={spliceFrom.peer}
+          onClose={() => setSpliceFrom(null)}
+        />
+      )}
+    </>
   );
 };

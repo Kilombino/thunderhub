@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { SseContext } from '../context/SseContext';
 
 export const useSse = (disabled?: boolean) => {
@@ -48,13 +48,19 @@ export const useSseEvent = (event: string, cbk?: (data: any) => void) => {
     throw new Error('useSseEvent must be used within a SseProvider');
   }
 
-  const { getLastMessage } = context;
+  const { getLastMessage, subscribe } = context;
   const lastMessage = getLastMessage(event);
 
+  // The latest callback, without subscribing again each render.
+  const callback = useRef(cbk);
   useEffect(() => {
-    if (!lastMessage) return;
-    cbk?.(lastMessage);
-  }, [lastMessage, cbk]);
+    callback.current = cbk;
+  }, [cbk]);
+
+  useEffect(
+    () => subscribe(event, data => callback.current?.(data)),
+    [event, subscribe]
+  );
 
   return { lastMessage };
 };

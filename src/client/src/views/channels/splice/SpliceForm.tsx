@@ -3,8 +3,8 @@ import toast from 'react-hot-toast';
 import { ApolloError } from '@apollo/client';
 import {
   AlertTriangle,
-  ArrowDownToLine,
-  ArrowUpFromLine,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Clock,
   Loader2,
@@ -53,13 +53,17 @@ const showError = (error: ApolloError) => {
 export const SpliceForm: FC<{
   channel: SpliceChannel;
   onDone?: () => void;
-}> = ({ channel, onDone }) => {
+  /** Splice-in amount to start with (sats), e.g. what a closed channel returned. */
+  initialAmount?: number;
+}> = ({ channel, onDone, initialAmount }) => {
   const peer =
     channel.peer_alias || channel.partner_public_key.slice(0, 16) || '?';
 
   const [step, setStep] = useState<Step>('form');
   const [direction, setDirection] = useState<Direction>('in');
-  const [amountText, setAmountText] = useState('');
+  const [amountText, setAmountText] = useState(
+    initialAmount ? String(initialAmount) : ''
+  );
   const [useMax, setUseMax] = useState(false);
   const [address, setAddress] = useState('');
   const [feeMode, setFeeMode] = useState<FeeMode>('target');
@@ -294,11 +298,11 @@ export const SpliceForm: FC<{
           onValueChange={value => value && setDirection(value as Direction)}
         >
           <ToggleGroupItem value="in">
-            <ArrowDownToLine className="mr-1 size-4" />
+            <ArrowUp className="mr-1 size-4" />
             {t('splice.form.increase')}
           </ToggleGroupItem>
           <ToggleGroupItem value="out">
-            <ArrowUpFromLine className="mr-1 size-4" />
+            <ArrowDown className="mr-1 size-4" />
             {t('splice.form.reduce')}
           </ToggleGroupItem>
         </ToggleGroup>

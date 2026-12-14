@@ -204,4 +204,18 @@ export const splice = {
     peer_disconnected: 'The peer disconnected during the splice.',
     unknown: 'Not possible: {code}',
   },
+  chooser: {
+    title: 'Put it into a channel (splice-in)',
+    intro: 'Choose the channel that takes the coins.',
+    fromClosed:
+      '{amount} came back from the channel with {peer}. Choose the channel to add them to.',
+    filter: 'Filter by peer',
+    none: 'No channel can be resized now (the peer must support splicing and be online).',
+    private: 'private',
+  },
+  icon: {
+    unsupported: 'The peer does not support splicing',
+    offline: 'The peer is offline: it can not be resized now',
+    pending: 'A splice is in progress',
+  },
 };

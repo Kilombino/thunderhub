@@ -15,6 +15,8 @@ export const nav = {
     transactions: 'Transactions',
     forwards: 'Forwards',
     chain: 'Chain',
+    splicings: 'Splicings',
+    offers: 'BOLT12 offers',
     tools: 'Tools',
     services: 'Services',
     assets: 'Assets',

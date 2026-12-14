@@ -9,6 +9,9 @@ import { coinControl } from './coinControl';
 import { chain } from './chain';
 import { settings } from './settings';
 import { splice } from './splice';
+import { offers } from './offers';
+import { splicings } from './splicings';
+import { live } from './live';
 
 export const en = {
   common,
@@ -22,6 +25,9 @@ export const en = {
   chain,
   settings,
   splice,
+  offers,
+  splicings,
+  live,
 };
 
 export type Messages = typeof en;

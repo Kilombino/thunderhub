@@ -10,6 +10,9 @@ import { coinControl } from './coinControl';
 import { chain } from './chain';
 import { settings } from './settings';
 import { splice } from './splice';
+import { offers } from './offers';
+import { splicings } from './splicings';
+import { live } from './live';
 
 export const es: PartialMessages = {
   common,
@@ -23,4 +26,7 @@ export const es: PartialMessages = {
   chain,
   settings,
   splice,
+  offers,
+  splicings,
+  live,
 };
