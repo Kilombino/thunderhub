@@ -116,8 +116,8 @@ describe('client splice helpers', () => {
   });
 
   it('adds both sides of a pending splice', () => {
-    expect(spliceDelta({ local_delta: 0, remote_delta: 79000000 })).toBe(
-      79000000
+    expect(spliceDelta({ local_delta: 0, remote_delta: 50000000 })).toBe(
+      50000000
     );
     expect(spliceDelta({ local_delta: -5000, remote_delta: 0 })).toBe(-5000);
   });

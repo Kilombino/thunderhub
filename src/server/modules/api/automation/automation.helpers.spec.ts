@@ -474,12 +474,12 @@ describe('LNDg-style target rebalancing', () => {
     ...DEFAULT_CONFIG.rebalance,
     targets: [
       {
-        id: 'arcade',
+        id: 't1',
         inbound_target_pct: 60,
         max_cost_pct: 65,
-        amount_sats: 503316,
+        amount_sats: 480000,
       },
-      { id: 'n21', inbound_target_pct: 60, max_cost_pct: 65 },
+      { id: 't2', inbound_target_pct: 60, max_cost_pct: 65 },
       { id: 'cheap', max_cost_pct: 65 },
     ],
   };
@@ -507,9 +507,9 @@ describe('LNDg-style target rebalancing', () => {
   it('fills targets at or above their inbound target from >=75 % sources', () => {
     const plans = planTargetRebalances(
       [
-        ch('arcade', 16777215, 0), // inbound 100 %
-        ch('n21', 10000000, 4088088, { fee_ppm: 335, peer_fee_ppm: 5 }), // inbound 59 %
-        ch('src1', 2000000, 2000000), // 100 % out, 74 % after 503316: no
+        ch('t1', 16000000, 0), // inbound 100 %
+        ch('t2', 10000000, 4100000, { fee_ppm: 300, peer_fee_ppm: 5 }), // inbound 59 %
+        ch('src1', 1000000, 950000), // 95 % out, 47 % after 480000: no
         ch('src3', 4000000, 3600000), // 90 %, 77 % after the amount
         ch('src2', 1000000, 749999), // 74 %: not a source
         ch('priv', 1000000, 900000, { private: true }), // private: left out
@@ -519,11 +519,11 @@ describe('LNDg-style target rebalancing', () => {
     );
     expect(plans).toHaveLength(1);
     expect(plans[0]).toMatchObject({
-      to_id: 'arcade',
+      to_id: 't1',
       sources: ['src3'], // still >=75 % after sending; not the peer's own
-      amount: 503316,
+      amount: 480000,
       fee_ppm: 200, // min(200, trunc(500 * 0.65))
-      max_fee_msat: 100663,
+      max_fee_msat: 96000,
       inbound_pct: 100,
     });
   });
@@ -531,14 +531,14 @@ describe('LNDg-style target rebalancing', () => {
   it('uses amount_pct of capacity and skips a target the peer charges more for', () => {
     const plans = planTargetRebalances(
       [
-        ch('n21', 10000000, 3000000, { fee_ppm: 335, peer_fee_ppm: 5 }),
+        ch('t2', 10000000, 3000000, { fee_ppm: 300, peer_fee_ppm: 5 }),
         ch('cheap', 1000000, 0, { fee_ppm: 100, peer_fee_ppm: 400 }),
         ch('src', 2000000, 1900000),
       ],
       cfg
     );
-    expect(plans.map(p => p.to_id)).toEqual(['n21']);
-    expect(plans[0]).toMatchObject({ amount: 300000, fee_ppm: 200 });
+    expect(plans.map(p => p.to_id)).toEqual(['t2']);
+    expect(plans[0]).toMatchObject({ amount: 300000, fee_ppm: 195 });
   });
 
   it('waits after a failure, not after a success', () => {
@@ -556,23 +556,23 @@ describe('LNDg-style target rebalancing', () => {
     expect([...waiting]).toEqual(['a']);
     expect(
       planTargetRebalances(
-        [ch('arcade', 16777215, 0), ch('src', 1000000, 900000)],
+        [ch('t1', 16000000, 0), ch('src', 1000000, 900000)],
         cfg,
-        new Set(['arcade'])
+        new Set(['t1'])
       )
     ).toEqual([]);
   });
 
   it('rapid fire grows 21 % on success and halves down to 69420', () => {
-    expect(nextRapidFire(503316, true)).toBe(609012);
-    expect(nextRapidFire(503316, false)).toBe(251658);
+    expect(nextRapidFire(480000, true)).toBe(580800);
+    expect(nextRapidFire(480000, false)).toBe(240000);
     expect(nextRapidFire(60000, false)).toBeNull();
   });
 });
 
 describe('import from charge-lnd and LNDg', () => {
   it('converts numeric channel ids', () => {
-    expect(scidFromNumber('1073955679018876929')).toBe('976757x111x1');
+    expect(scidFromNumber('989560464998727681')).toBe('900000x5x1');
   });
 
   it('imports both, keeping modules off and simulated', () => {
@@ -597,10 +597,10 @@ strategy = static`,
         },
         targets: [
           {
-            chan_id: '1073955679018876929',
+            chan_id: '989560464998727681',
             ar_in_target: 60,
             ar_max_cost: 65,
-            ar_amt_target: 503316,
+            ar_amt_target: 480000,
           },
         ],
       },
@@ -615,10 +615,10 @@ strategy = static`,
     });
     expect(config.rebalance.targets).toEqual([
       {
-        id: '976757x111x1',
+        id: '900000x5x1',
         inbound_target_pct: 60,
         max_cost_pct: 65,
-        amount_sats: 503316,
+        amount_sats: 480000,
       },
     ]);
     expect(notes).toContain('charge-lnd [other] not imported');

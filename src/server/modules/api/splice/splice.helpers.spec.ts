@@ -387,13 +387,13 @@ describe('splice helpers', () => {
       const message = spliceInProgressMessage({
         initiator: 'INITIATOR_REMOTE',
         local_delta_sat: '0',
-        remote_delta_sat: '79000000',
+        remote_delta_sat: '50000000',
         confirmations: 7,
         lock_depth: 36,
       });
       expect(message.startsWith('pending:')).toBe(true);
       expect(message).toContain('started by the peer');
-      expect(message).toContain('+79000000 sats');
+      expect(message).toContain('+50000000 sats');
       expect(message).toContain('7/36 confirmations');
     });
   });

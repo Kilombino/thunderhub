@@ -9,8 +9,8 @@ jest.mock('../../../utils/peerLabels', () => ({ describePeer: jest.fn() }));
 
 import { SpliceService } from './splice.service';
 
-const TXID = 'ae'.repeat(32);
-const NEW = '8b'.repeat(32);
+const TXID = 'aa'.repeat(32);
+const NEW = 'bb'.repeat(32);
 
 /** A SpliceService whose LND calls are mocks. */
 const serviceWith = (channels: object[]) => {
@@ -28,7 +28,7 @@ const pending = {
   initiator: 'INITIATOR_REMOTE',
   state: 'confirmed',
   local_delta_sat: '0',
-  remote_delta_sat: '79000000',
+  remote_delta_sat: '50000000',
   confirmations: 7,
   lock_depth: 36,
   we_locked: false,
