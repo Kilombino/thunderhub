@@ -1358,6 +1358,9 @@ type SpliceTxDetails {
   confirmations: Int
   fee: Float
 
+  """LND no longer remembers it: amounts and initiator come from the chain"""
+  inferred: Boolean
+
   """local, remote, both or unknown"""
   initiator: String!
 

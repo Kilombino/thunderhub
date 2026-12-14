@@ -286,4 +286,10 @@ export class SpliceTxDetails {
   state: string;
   @Field(() => Int, { nullable: true })
   confirmations?: number;
+  @Field({
+    nullable: true,
+    description:
+      'LND no longer remembers it: amounts and initiator come from the chain',
+  })
+  inferred?: boolean;
 }

@@ -120,6 +120,9 @@ export const chain: PartialMessages['chain'] = {
     done: 'Emitida: {txid}',
   },
   splice: {
+    inferred: 'deducido',
+    inferredHelp:
+      'LND ya no guarda este splice: importe e iniciador salen de la transacción en cadena.',
     peerPrivate: 'nodo privado {key}',
     localIn: 'los pones tú',
     localOut: 'los sacas tú',

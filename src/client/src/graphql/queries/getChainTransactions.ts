@@ -28,6 +28,7 @@ export const GET_CHAIN_TRANSACTIONS = gql`
         our_fee
         state
         confirmations
+        inferred
       }
     }
   }

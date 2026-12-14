@@ -44,8 +44,10 @@ export class ChainResolver {
     // XBT fork: LND leaves splices it has no output in at 0 confirmations
     // for good; the explorer says whether they confirmed. Splices also get
     // their peer, initiator and amounts from LND's channel list.
-    const transactions = await withChainFacts(sorted, this.mempoolService, () =>
-      this.spliceService.spliceDetails(id)
+    const transactions = await withChainFacts(
+      sorted,
+      this.mempoolService,
+      ids => this.spliceService.spliceDetailsWithHistory(id, ids)
     );
 
     const hasUnconfirmed = transactions.some((t: any) => !t.is_confirmed);
@@ -233,14 +235,16 @@ const isSplice = (t: any) => /^splice:/.test(t?.description || '');
 export const withChainFacts = async (
   transactions: any[],
   mempool: MempoolService,
-  details: () => Promise<Map<string, any>>
+  details: (txids: string[]) => Promise<Map<string, any>>
 ): Promise<any[]> => {
   const ask = transactions
     .filter(t => !t.is_confirmed || isSplice(t))
     .map(t => t.id);
   const [confs] = await toWithError(mempool.confirmations(ask));
-  const anySplice = transactions.some(isSplice);
-  const [splices] = anySplice ? await toWithError(details()) : [undefined];
+  const spliceIds = transactions.filter(isSplice).map(t => t.id);
+  const [splices] = spliceIds.length
+    ? await toWithError(details(spliceIds))
+    : [undefined];
   return transactions.map(t => {
     const seen = confs?.get(t.id);
     const splice = isSplice(t) ? splices?.get(t.id) : undefined;

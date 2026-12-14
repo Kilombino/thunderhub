@@ -90,6 +90,10 @@ export class SpliceService {
   private clients = new WeakMap<object, SpliceClient>();
 
   private txCache = new Map<string, MempoolTx>();
+  private historyCache = new Map<
+    string,
+    { at: number; list: SpliceHistoryChannel[] }
+  >();
   private detailsCache = new Map<
     string,
     { at: number; map: Map<string, SpliceTxDetails> }
@@ -482,7 +486,12 @@ export class SpliceService {
         original_channel_point: item.original,
         channel_point: item.current,
         partner_public_key: item.partner_public_key,
-        peer_alias: item.peer_alias,
+        peer_alias:
+          item.peer_alias ||
+          (() => {
+            const peer = describePeer(item.partner_public_key);
+            return peer.kind === 'private' ? undefined : peer.label;
+          })(),
         is_open: item.is_open,
         closing_txid: item.closing_txid,
         capacity: item.capacity,
@@ -551,6 +560,48 @@ export class SpliceService {
       }
     }
     this.detailsCache.set(accountId, { at: Date.now(), map });
+    return map;
+  }
+
+  /** The splice history, kept 5 minutes (it asks the explorer a lot). */
+  async historyCached(accountId: string): Promise<SpliceHistoryChannel[]> {
+    const hit = this.historyCache.get(accountId);
+    if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.list;
+    const list = await this.history(accountId);
+    this.historyCache.set(accountId, { at: Date.now(), list });
+    return list;
+  }
+
+  /**
+   * Like spliceDetails, and for the splices LND no longer remembers, what
+   * the chain says: the capacity change, given to the side that started it
+   * (only the initiator adds or takes coins).
+   */
+  async spliceDetailsWithHistory(
+    accountId: string,
+    txids: string[]
+  ): Promise<Map<string, SpliceTxDetails>> {
+    const map = new Map(await this.spliceDetails(accountId));
+    if (txids.every(id => map.has(id))) return map;
+    const [history] = await toWithError(this.historyCached(accountId));
+    for (const c of history || []) {
+      const peer = describePeer(c.partner_public_key, c.peer_alias);
+      for (const s of c.splices) {
+        if (map.has(s.txid) || s.amount == null) continue;
+        const local = s.initiator === 'local';
+        map.set(s.txid, {
+          partner_public_key: c.partner_public_key,
+          peer_label: peer.label,
+          peer_kind: peer.kind,
+          initiator: s.initiator || 'unknown',
+          local_delta: local ? s.amount : 0,
+          remote_delta: local ? 0 : s.amount,
+          fee: s.fee,
+          state: s.confirmed ? 'confirmed' : 'pending',
+          inferred: true,
+        });
+      }
+    }
     return map;
   }
 }

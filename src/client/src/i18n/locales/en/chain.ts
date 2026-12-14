@@ -118,6 +118,9 @@ export const chain = {
     done: 'Broadcast: {txid}',
   },
   splice: {
+    inferred: 'deduced',
+    inferredHelp:
+      'LND no longer keeps this splice: amount and initiator come from the transaction on chain.',
     peerPrivate: 'private node {key}',
     localIn: 'added by you',
     localOut: 'taken out by you',

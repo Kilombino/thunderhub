@@ -37,6 +37,7 @@ export type GetPendingChainTransactionsQuery = {
       our_fee?: number | null;
       state: string;
       confirmations?: number | null;
+      inferred?: boolean | null;
     } | null;
   }>;
 };
@@ -69,6 +70,7 @@ export const GetPendingChainTransactionsDocument = gql`
         our_fee
         state
         confirmations
+        inferred
       }
     }
   }

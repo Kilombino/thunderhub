@@ -1666,6 +1666,8 @@ export type SpliceTxDetails = {
   __typename?: 'SpliceTxDetails';
   confirmations?: Maybe<Scalars['Int']['output']>;
   fee?: Maybe<Scalars['Float']['output']>;
+  /** LND no longer remembers it: amounts and initiator come from the chain */
+  inferred?: Maybe<Scalars['Boolean']['output']>;
   /** local, remote, both or unknown */
   initiator: Scalars['String']['output'];
   /** Change to this node balance in the channel, sats */

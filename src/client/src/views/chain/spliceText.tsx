@@ -7,6 +7,7 @@ export type SpliceFacts = {
   initiator: string;
   local_delta: number;
   remote_delta: number;
+  inferred?: boolean | null;
 };
 
 const signed = (n: number) =>
@@ -58,6 +59,12 @@ export const SpliceCell = ({ splice }: { splice: SpliceFacts }) => (
     <span className="text-muted-foreground">
       {splicePeer(splice)}
       {spliceBy(splice) ? ` · ${spliceBy(splice)}` : ''}
+      {splice.inferred ? (
+        <span className="text-[10px]" title={t('chain.splice.inferredHelp')}>
+          {' '}
+          ({t('chain.splice.inferred')})
+        </span>
+      ) : null}
     </span>
   </div>
 );
