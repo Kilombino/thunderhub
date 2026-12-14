@@ -45,6 +45,19 @@ export type GetAutomationPreviewQuery = {
       max_fee_ppm: number;
       max_fee: number;
       fee_allowed: number;
+      sources?: Array<string> | null;
+      inbound_pct?: number | null;
+    }>;
+    targets: Array<{
+      __typename?: 'AutomationTargetStatus';
+      id: string;
+      alias: string;
+      inbound_pct: number;
+      inbound_target_pct: number;
+      fee_ppm: number;
+      peer_fee_ppm: number;
+      max_cost_pct: number;
+      state: string;
     }>;
     candidates: Array<{
       __typename?: 'AutomationCandidate';
@@ -233,6 +246,18 @@ export const GetAutomationPreviewDocument = gql`
         max_fee_ppm
         max_fee
         fee_allowed
+        sources
+        inbound_pct
+      }
+      targets {
+        id
+        alias
+        inbound_pct
+        inbound_target_pct
+        fee_ppm
+        peer_fee_ppm
+        max_cost_pct
+        state
       }
       candidates {
         public_key

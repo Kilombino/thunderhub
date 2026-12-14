@@ -17,6 +17,17 @@ export const automation = {
   never: 'never',
   enabled: 'On',
   loadingPreview: 'Reading the node...',
+  import: {
+    button: 'Import',
+    title: 'Import from charge-lnd and LNDg',
+    intro:
+      'Paste your charge-lnd config file and/or the LNDg auto-rebalancer settings. The modules stay as they are (off, in simulation): check the preview and switch them on yourself.',
+    chargeLnd: 'charge-lnd (charge.config)',
+    lndg: 'LNDg (JSON)',
+    lndgHelp:
+      "Get it with: docker exec lndg python manage.py shell -c \"import json; from gui.models import *; print(json.dumps({'settings': {s.key: s.value for s in LocalSettings.objects.filter(key__startswith='AR-')}, 'targets': [{'chan_id': c.chan_id, 'ar_in_target': c.ar_in_target, 'ar_max_cost': c.ar_max_cost, 'ar_amt_target': c.ar_amt_target} for c in Channels.objects.filter(is_open=True, auto_rebalance=True)]}))\"",
+    run: 'Import',
+  },
   tabs: {
     fees: 'Fees',
     rebalance: 'Rebalancing',
@@ -26,8 +37,15 @@ export const automation = {
     log: 'Log',
   },
   fees: {
+    strategy: 'Strategy',
+    strategies: {
+      proportional: 'Proportional (charge-lnd)',
+      bands: 'Bands by local balance',
+    },
+    proportionalHelp:
+      'Linear in the local share, exactly as charge-lnd: {max} ppm with nothing on your side, {min} ppm with everything, {half} ppm half way. Pending HTLCs and the commitment fee count on their side.',
     title: 'Automatic fees',
-    help: 'Sets each channel fee by how much of its balance is on your side: low local balance, high fee; high local balance, low fee. The first rule whose "up to" covers the channel applies.',
+    help: 'Sets each channel fee by how much of its balance is on your side: little local balance, a high fee; a lot, a low fee. With bands, the first rule whose "up to" covers the channel applies.',
     interval: 'Every (hours)',
     minPpm: 'Min ppm',
     maxPpm: 'Max ppm',
@@ -60,6 +78,39 @@ export const automation = {
     },
   },
   rebalance: {
+    strategy: 'Strategy',
+    strategies: {
+      targets: 'Chosen targets (LNDg)',
+      band: 'Band (any channel)',
+    },
+    targetsHelp:
+      'Like LNDg auto-rebalancer: only the channels you choose are filled, while their inbound share is at least their target, leaving through channels with at least the source outbound share.',
+    bandHelp:
+      'Any channel below the low share is filled from any channel above the high share, towards the target.',
+    sourceOutbound: 'Sources: outbound at least (%)',
+    defaultInbound: 'Inbound target by default (%)',
+    amountPct: 'Per attempt (% of capacity)',
+    maxCost: 'Max cost (% of the target fee)',
+    wait: 'Wait after a failure (min)',
+    attemptMinutes: 'Time per attempt (min)',
+    rapidFire: 'Rapid fire (+21 % after a success, half after a failure)',
+    includePrivate: 'Private channels too',
+    targets: 'Target channels',
+    noTargets: 'No target chosen: nothing will be rebalanced.',
+    inboundNow: 'Inbound now · fee us / peer',
+    inboundTarget: 'Inbound target (%)',
+    amountSats: 'Per attempt (sats)',
+    pickTarget: 'Choose a channel…',
+    addTarget: 'Add target',
+    states: {
+      plan: 'would rebalance',
+      waiting: 'waiting after a failure',
+      full: 'inbound below target',
+      fee: 'fee limit too low',
+      inactive: 'inactive',
+      private: 'private',
+      missing: 'channel not found',
+    },
     title: 'Automatic rebalancing',
     help: 'Moves sats from channels with too much on your side to channels with too little, with a payment to yourself. It never pays more than the target channel earns per sat, nor beyond the daily budget.',
     interval: 'Every (minutes)',

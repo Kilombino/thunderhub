@@ -19,6 +19,17 @@ export const automation: PartialMessages['automation'] = {
   never: 'nunca',
   enabled: 'Encendido',
   loadingPreview: 'Leyendo el nodo...',
+  import: {
+    button: 'Importar',
+    title: 'Importar de charge-lnd y LNDg',
+    intro:
+      'Pega tu fichero de configuración de charge-lnd y/o los ajustes del auto-rebalancer de LNDg. Los módulos se quedan como están (apagados, en simulación): mira la vista previa y enciéndelos tú.',
+    chargeLnd: 'charge-lnd (charge.config)',
+    lndg: 'LNDg (JSON)',
+    lndgHelp:
+      "Sácalo con: docker exec lndg python manage.py shell -c \"import json; from gui.models import *; print(json.dumps({'settings': {s.key: s.value for s in LocalSettings.objects.filter(key__startswith='AR-')}, 'targets': [{'chan_id': c.chan_id, 'ar_in_target': c.ar_in_target, 'ar_max_cost': c.ar_max_cost, 'ar_amt_target': c.ar_amt_target} for c in Channels.objects.filter(is_open=True, auto_rebalance=True)]}))\"",
+    run: 'Importar',
+  },
   tabs: {
     fees: 'Comisiones',
     rebalance: 'Rebalanceo',
@@ -28,8 +39,15 @@ export const automation: PartialMessages['automation'] = {
     log: 'Registro',
   },
   fees: {
+    strategy: 'Estrategia',
+    strategies: {
+      proportional: 'Proporcional (charge-lnd)',
+      bands: 'Por tramos de saldo local',
+    },
+    proportionalHelp:
+      'Lineal según tu parte del canal, exactamente como charge-lnd: {max} ppm sin nada de tu lado, {min} ppm con todo, {half} ppm a la mitad. Los HTLC pendientes y la comisión del compromiso cuentan en su lado.',
     title: 'Comisiones automáticas',
-    help: 'Pone la comisión de cada canal según cuánto saldo tienes de tu lado: poco saldo local, comisión alta; mucho, comisión baja. Se aplica la primera regla cuyo «hasta» cubre el canal.',
+    help: 'Pone la comisión de cada canal según cuánto saldo tienes de tu lado: poco saldo local, comisión alta; mucho, comisión baja. Por tramos, se aplica la primera regla cuyo «hasta» cubre el canal.',
     interval: 'Cada (horas)',
     minPpm: 'Mín. ppm',
     maxPpm: 'Máx. ppm',
@@ -62,6 +80,39 @@ export const automation: PartialMessages['automation'] = {
     },
   },
   rebalance: {
+    strategy: 'Estrategia',
+    strategies: {
+      targets: 'Canales elegidos (LNDg)',
+      band: 'Banda (cualquier canal)',
+    },
+    targetsHelp:
+      'Como el auto-rebalancer de LNDg: solo se llenan los canales que elijas, mientras su parte de entrada sea al menos su objetivo, saliendo por canales con al menos la salida mínima de origen.',
+    bandHelp:
+      'Cualquier canal por debajo del bajo se llena desde cualquiera por encima del alto, hacia el objetivo.',
+    sourceOutbound: 'Orígenes: salida al menos (%)',
+    defaultInbound: 'Objetivo de entrada por defecto (%)',
+    amountPct: 'Por intento (% de la capacidad)',
+    maxCost: 'Coste máx. (% de la comisión del destino)',
+    wait: 'Espera tras un fallo (min)',
+    attemptMinutes: 'Tiempo por intento (min)',
+    rapidFire: 'Ráfaga (+21 % tras un éxito, la mitad tras un fallo)',
+    includePrivate: 'También canales privados',
+    targets: 'Canales destino',
+    noTargets: 'Ningún destino elegido: no se rebalanceará nada.',
+    inboundNow: 'Entrada ahora · comisión nuestra / suya',
+    inboundTarget: 'Objetivo de entrada (%)',
+    amountSats: 'Por intento (sats)',
+    pickTarget: 'Elige un canal…',
+    addTarget: 'Añadir destino',
+    states: {
+      plan: 'se rebalancearía',
+      waiting: 'esperando tras un fallo',
+      full: 'entrada por debajo del objetivo',
+      fee: 'límite de comisión muy bajo',
+      inactive: 'inactivo',
+      private: 'privado',
+      missing: 'canal no encontrado',
+    },
     title: 'Rebalanceo automático',
     help: 'Mueve sats de los canales con demasiado de tu lado a los que tienen muy poco, con un pago a ti mismo. Nunca paga más de lo que gana el canal destino por sat, ni pasa del presupuesto diario.',
     interval: 'Cada (minutos)',

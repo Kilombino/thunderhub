@@ -8,12 +8,21 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   NativeSelect,
   NativeSelectOption,
@@ -35,18 +44,21 @@ import {
   useGetAutomationQuery,
 } from '@/graphql/queries/__generated__/getAutomation.generated';
 import {
+  useImportAutomationMutation,
   useSaveAutomationMutation,
   useSimulateAutomationMutation,
 } from '@/graphql/mutations/__generated__/automation.generated';
 import { getErrorContent } from '@/utils/error';
 import { getLocale, t, TranslationKey } from '@/i18n';
 import {
+  addTarget,
   AutomationConfig,
   formatList,
   formatOverrides,
   fromPercent,
   parseList,
   parseOverrides,
+  proportionalPpm,
   toPercent,
 } from './automation.helpers';
 
@@ -181,6 +193,42 @@ const FeesTab: FC<{
         enabled={cfg.fees.enabled}
         onEnabled={on => set(c => void (c.fees.enabled = on))}
       >
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="font-medium text-muted-foreground">
+            {t('automation.fees.strategy')}
+          </span>
+          <NativeSelect
+            value={cfg.fees.strategy}
+            data-testid="fees-strategy"
+            onChange={e =>
+              set(
+                c =>
+                  void (c.fees.strategy = e.target
+                    .value as AutomationConfig['fees']['strategy'])
+              )
+            }
+          >
+            <NativeSelectOption value="proportional">
+              {t('automation.fees.strategies.proportional')}
+            </NativeSelectOption>
+            <NativeSelectOption value="bands">
+              {t('automation.fees.strategies.bands')}
+            </NativeSelectOption>
+          </NativeSelect>
+          <span className="text-muted-foreground">
+            {cfg.fees.strategy === 'proportional'
+              ? t('automation.fees.proportionalHelp', {
+                  min: cfg.fees.min_ppm,
+                  max: cfg.fees.max_ppm,
+                  half: proportionalPpm(
+                    0.5,
+                    cfg.fees.min_ppm,
+                    cfg.fees.max_ppm
+                  ),
+                })
+              : t('automation.fees.help')}
+          </span>
+        </label>
         <Grid>
           <NumberField
             label={t('automation.fees.interval')}
@@ -221,47 +269,52 @@ const FeesTab: FC<{
             help={t('automation.fees.inboundHelp')}
           />
         </Grid>
-        <span className="text-xs font-medium">
-          {t('automation.fees.rules')}
-        </span>
-        <div className="flex flex-col gap-2">
-          {cfg.fees.rules.map((rule, index) => (
-            <div key={index} className="flex items-end gap-2">
-              <NumberField
-                label={t('automation.fees.upTo')}
-                value={toPercent(rule.max_ratio)}
-                onChange={v =>
-                  set(
-                    c => void (c.fees.rules[index].max_ratio = fromPercent(v))
-                  )
-                }
-              />
-              <NumberField
-                label={t('automation.fees.ppm')}
-                value={rule.ppm}
-                onChange={v => set(c => void (c.fees.rules[index].ppm = v))}
-              />
+        {cfg.fees.strategy === 'bands' && (
+          <>
+            <span className="text-xs font-medium">
+              {t('automation.fees.rules')}
+            </span>
+            <div className="flex flex-col gap-2">
+              {cfg.fees.rules.map((rule, index) => (
+                <div key={index} className="flex items-end gap-2">
+                  <NumberField
+                    label={t('automation.fees.upTo')}
+                    value={toPercent(rule.max_ratio)}
+                    onChange={v =>
+                      set(
+                        c =>
+                          void (c.fees.rules[index].max_ratio = fromPercent(v))
+                      )
+                    }
+                  />
+                  <NumberField
+                    label={t('automation.fees.ppm')}
+                    value={rule.ppm}
+                    onChange={v => set(c => void (c.fees.rules[index].ppm = v))}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => set(c => void c.fees.rules.splice(index, 1))}
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              ))}
               <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => set(c => void c.fees.rules.splice(index, 1))}
+                variant="outline"
+                size="sm"
+                className="self-start"
+                onClick={() =>
+                  set(c => void c.fees.rules.push({ max_ratio: 1, ppm: 100 }))
+                }
               >
-                <Trash2 size={14} />
+                <Plus className="mr-1 size-4" />
+                {t('automation.fees.addRule')}
               </Button>
             </div>
-          ))}
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() =>
-              set(c => void c.fees.rules.push({ max_ratio: 1, ppm: 100 }))
-            }
-          >
-            <Plus className="mr-1 size-4" />
-            {t('automation.fees.addRule')}
-          </Button>
-        </div>
+          </>
+        )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <TextField
             label={t('automation.fees.exclude')}
@@ -333,6 +386,165 @@ const FeesTab: FC<{
   );
 };
 
+/** The chosen target channels and their own settings (LNDg style). */
+const TargetsEditor: FC<{
+  cfg: AutomationConfig;
+  set: (fn: (c: AutomationConfig) => void) => void;
+  preview?: Preview;
+}> = ({ cfg, set, preview }) => {
+  const [pick, setPick] = useState('');
+  const channels = preview?.fees || [];
+  const name = (id: string) => channels.find(c => c.id === id)?.alias || id;
+  const status = new Map((preview?.targets || []).map(s => [s.id, s]));
+  const r = cfg.rebalance;
+  return (
+    <div className="flex flex-col gap-2" data-testid="targets">
+      <span className="text-xs font-medium">
+        {t('automation.rebalance.targets')}
+      </span>
+      {!r.targets.length && (
+        <p className="text-xs text-muted-foreground">
+          {t('automation.rebalance.noTargets')}
+        </p>
+      )}
+      {r.targets.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('automation.fees.channel')}</TableHead>
+              <TableHead>{t('automation.rebalance.inboundNow')}</TableHead>
+              <TableHead>{t('automation.rebalance.inboundTarget')}</TableHead>
+              <TableHead>{t('automation.rebalance.maxCost')}</TableHead>
+              <TableHead>{t('automation.rebalance.amountSats')}</TableHead>
+              <TableHead>{t('automation.fees.status')}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {r.targets.map((target, index) => {
+              const st = status.get(target.id);
+              return (
+                <TableRow key={target.id}>
+                  <TableCell>
+                    {name(target.id)}{' '}
+                    <span className="text-xs text-muted-foreground">
+                      {target.id}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    {st ? `${st.inbound_pct} %` : '—'}
+                    {st && (
+                      <span className="block text-xs text-muted-foreground">
+                        {st.fee_ppm} / {st.peer_fee_ppm} ppm
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="w-24">
+                    <Input
+                      inputMode="decimal"
+                      placeholder={String(r.default_inbound_target_pct)}
+                      value={target.inbound_target_pct ?? ''}
+                      onChange={e =>
+                        set(c => {
+                          const v = e.target.value;
+                          c.rebalance.targets[index].inbound_target_pct =
+                            v === '' ? undefined : Number(v);
+                        })
+                      }
+                    />
+                  </TableCell>
+                  <TableCell className="w-24">
+                    <Input
+                      inputMode="decimal"
+                      placeholder={String(r.max_cost_pct)}
+                      value={target.max_cost_pct ?? ''}
+                      onChange={e =>
+                        set(c => {
+                          const v = e.target.value;
+                          c.rebalance.targets[index].max_cost_pct =
+                            v === '' ? undefined : Number(v);
+                        })
+                      }
+                    />
+                  </TableCell>
+                  <TableCell className="w-32">
+                    <Input
+                      inputMode="numeric"
+                      placeholder={`${r.amount_pct} %`}
+                      value={target.amount_sats ?? ''}
+                      onChange={e =>
+                        set(c => {
+                          const v = e.target.value;
+                          c.rebalance.targets[index].amount_sats =
+                            v === '' ? undefined : Number(v);
+                        })
+                      }
+                    />
+                  </TableCell>
+                  <TableCell>
+                    {st && (
+                      <Badge
+                        variant={st.state === 'plan' ? 'default' : 'outline'}
+                      >
+                        {t(
+                          `automation.rebalance.states.${st.state}` as TranslationKey
+                        )}
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() =>
+                        set(c => void c.rebalance.targets.splice(index, 1))
+                      }
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+      <div className="flex items-end gap-2">
+        <NativeSelect value={pick} onChange={e => setPick(e.target.value)}>
+          <NativeSelectOption value="">
+            {t('automation.rebalance.pickTarget')}
+          </NativeSelectOption>
+          {channels
+            .filter(c => !r.targets.some(tg => tg.id === c.id))
+            .map(c => (
+              <NativeSelectOption key={c.id} value={c.id}>
+                {c.alias} · {c.id}
+              </NativeSelectOption>
+            ))}
+        </NativeSelect>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!pick}
+          onClick={() => {
+            set(
+              c =>
+                void (c.rebalance.targets = addTarget(
+                  c.rebalance.targets,
+                  pick
+                ))
+            );
+            setPick('');
+          }}
+        >
+          <Plus className="mr-1 size-4" />
+          {t('automation.rebalance.addTarget')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 const RebalanceTab: FC<{
   cfg: AutomationConfig;
   set: (fn: (c: AutomationConfig) => void) => void;
@@ -349,26 +561,39 @@ const RebalanceTab: FC<{
         enabled={r.enabled}
         onEnabled={on => set(c => void (c.rebalance.enabled = on))}
       >
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="font-medium text-muted-foreground">
+            {t('automation.rebalance.strategy')}
+          </span>
+          <NativeSelect
+            value={r.strategy}
+            data-testid="rebalance-strategy"
+            onChange={e =>
+              set(
+                c =>
+                  void (c.rebalance.strategy = e.target
+                    .value as AutomationConfig['rebalance']['strategy'])
+              )
+            }
+          >
+            <NativeSelectOption value="targets">
+              {t('automation.rebalance.strategies.targets')}
+            </NativeSelectOption>
+            <NativeSelectOption value="band">
+              {t('automation.rebalance.strategies.band')}
+            </NativeSelectOption>
+          </NativeSelect>
+          <span className="text-muted-foreground">
+            {r.strategy === 'targets'
+              ? t('automation.rebalance.targetsHelp')
+              : t('automation.rebalance.bandHelp')}
+          </span>
+        </label>
         <Grid>
           <NumberField
             label={t('automation.rebalance.interval')}
             value={r.interval_minutes}
             onChange={v => set(c => void (c.rebalance.interval_minutes = v))}
-          />
-          <NumberField
-            label={t('automation.rebalance.low')}
-            value={toPercent(r.low)}
-            onChange={v => set(c => void (c.rebalance.low = fromPercent(v)))}
-          />
-          <NumberField
-            label={t('automation.rebalance.high')}
-            value={toPercent(r.high)}
-            onChange={v => set(c => void (c.rebalance.high = fromPercent(v)))}
-          />
-          <NumberField
-            label={t('automation.rebalance.target')}
-            value={toPercent(r.target)}
-            onChange={v => set(c => void (c.rebalance.target = fromPercent(v)))}
           />
           <NumberField
             label={t('automation.rebalance.maxFeePpm')}
@@ -380,32 +605,117 @@ const RebalanceTab: FC<{
             value={r.daily_budget_sats}
             onChange={v => set(c => void (c.rebalance.daily_budget_sats = v))}
           />
-          <NumberField
-            label={t('automation.rebalance.maxAmount')}
-            value={r.max_amount_sats}
-            onChange={v => set(c => void (c.rebalance.max_amount_sats = v))}
-          />
-          <NumberField
-            label={t('automation.rebalance.minAmount')}
-            value={r.min_amount_sats}
-            onChange={v => set(c => void (c.rebalance.min_amount_sats = v))}
-          />
-          <NumberField
-            label={t('automation.rebalance.attempts')}
-            value={r.max_attempts_per_run}
-            onChange={v =>
-              set(c => void (c.rebalance.max_attempts_per_run = v))
-            }
-          />
+          {r.strategy === 'targets' ? (
+            <>
+              <NumberField
+                label={t('automation.rebalance.sourceOutbound')}
+                value={r.source_outbound_pct}
+                onChange={v =>
+                  set(c => void (c.rebalance.source_outbound_pct = v))
+                }
+              />
+              <NumberField
+                label={t('automation.rebalance.defaultInbound')}
+                value={r.default_inbound_target_pct}
+                onChange={v =>
+                  set(c => void (c.rebalance.default_inbound_target_pct = v))
+                }
+              />
+              <NumberField
+                label={t('automation.rebalance.amountPct')}
+                value={r.amount_pct}
+                step={0.1}
+                onChange={v => set(c => void (c.rebalance.amount_pct = v))}
+              />
+              <NumberField
+                label={t('automation.rebalance.maxCost')}
+                value={r.max_cost_pct}
+                onChange={v => set(c => void (c.rebalance.max_cost_pct = v))}
+              />
+              <NumberField
+                label={t('automation.rebalance.wait')}
+                value={r.wait_minutes}
+                onChange={v => set(c => void (c.rebalance.wait_minutes = v))}
+              />
+              <NumberField
+                label={t('automation.rebalance.attemptMinutes')}
+                value={r.attempt_minutes}
+                onChange={v => set(c => void (c.rebalance.attempt_minutes = v))}
+              />
+              <label className="flex items-center gap-2 text-xs">
+                <Switch
+                  checked={r.rapid_fire}
+                  onCheckedChange={on =>
+                    set(c => void (c.rebalance.rapid_fire = on))
+                  }
+                />
+                {t('automation.rebalance.rapidFire')}
+              </label>
+              <label className="flex items-center gap-2 text-xs">
+                <Switch
+                  checked={r.include_private}
+                  onCheckedChange={on =>
+                    set(c => void (c.rebalance.include_private = on))
+                  }
+                />
+                {t('automation.rebalance.includePrivate')}
+              </label>
+            </>
+          ) : (
+            <>
+              <NumberField
+                label={t('automation.rebalance.low')}
+                value={toPercent(r.low)}
+                onChange={v =>
+                  set(c => void (c.rebalance.low = fromPercent(v)))
+                }
+              />
+              <NumberField
+                label={t('automation.rebalance.high')}
+                value={toPercent(r.high)}
+                onChange={v =>
+                  set(c => void (c.rebalance.high = fromPercent(v)))
+                }
+              />
+              <NumberField
+                label={t('automation.rebalance.target')}
+                value={toPercent(r.target)}
+                onChange={v =>
+                  set(c => void (c.rebalance.target = fromPercent(v)))
+                }
+              />
+              <NumberField
+                label={t('automation.rebalance.maxAmount')}
+                value={r.max_amount_sats}
+                onChange={v => set(c => void (c.rebalance.max_amount_sats = v))}
+              />
+              <NumberField
+                label={t('automation.rebalance.minAmount')}
+                value={r.min_amount_sats}
+                onChange={v => set(c => void (c.rebalance.min_amount_sats = v))}
+              />
+              <NumberField
+                label={t('automation.rebalance.attempts')}
+                value={r.max_attempts_per_run}
+                onChange={v =>
+                  set(c => void (c.rebalance.max_attempts_per_run = v))
+                }
+              />
+            </>
+          )}
         </Grid>
-        <TextField
-          label={t('automation.rebalance.exclude')}
-          value={exclude}
-          onChange={v => {
-            setExclude(v);
-            set(c => void (c.rebalance.exclude = parseList(v)));
-          }}
-        />
+        {r.strategy === 'targets' ? (
+          <TargetsEditor cfg={cfg} set={set} preview={preview} />
+        ) : (
+          <TextField
+            label={t('automation.rebalance.exclude')}
+            value={exclude}
+            onChange={v => {
+              setExclude(v);
+              set(c => void (c.rebalance.exclude = parseList(v)));
+            }}
+          />
+        )}
       </Section>
       <Section
         title={t('automation.rebalance.plan')}
@@ -439,7 +749,9 @@ const RebalanceTab: FC<{
             <TableBody>
               {(preview?.rebalances || []).map(p => (
                 <TableRow key={`${p.from_id}-${p.to_id}`}>
-                  <TableCell>{p.from_alias}</TableCell>
+                  <TableCell title={(p.sources || []).join(', ')}>
+                    {p.from_alias}
+                  </TableCell>
                   <TableCell>{p.to_alias}</TableCell>
                   <TableCell className="text-right">{n(p.amount)}</TableCell>
                   <TableCell className="text-right">
@@ -857,6 +1169,78 @@ const LogTab: FC = () => {
   );
 };
 
+/** Settings from charge-lnd and LNDg, pasted. */
+const ImportDialog: FC<{ onDone: (config: string) => void }> = ({ onDone }) => {
+  const [open, setOpen] = useState(false);
+  const [chargeLnd, setChargeLnd] = useState('');
+  const [lndg, setLndg] = useState('');
+  const [run, { loading }] = useImportAutomationMutation({
+    onError: error => toast.error(getErrorContent(error)),
+    onCompleted: data => {
+      toast.success(data.importAutomation.notes.join(' · '));
+      onDone(data.importAutomation.state.config);
+      setOpen(false);
+    },
+  });
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <Upload className="mr-1 size-4" />
+        {t('automation.import.button')}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t('automation.import.title')}</DialogTitle>
+            <DialogDescription>
+              {t('automation.import.intro')}
+            </DialogDescription>
+          </DialogHeader>
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-medium">
+              {t('automation.import.chargeLnd')}
+            </span>
+            <Textarea
+              rows={6}
+              className="font-mono text-xs"
+              placeholder="[default]\nstrategy = proportional\n..."
+              value={chargeLnd}
+              onChange={e => setChargeLnd(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-medium">{t('automation.import.lndg')}</span>
+            <Textarea
+              rows={6}
+              className="font-mono text-xs"
+              placeholder='{"settings": {"AR-Outbound%": "75", ...}, "targets": [{"chan_id": "...", "ar_in_target": 60, "ar_max_cost": 65, "ar_amt_target": 503316}]}'
+              value={lndg}
+              onChange={e => setLndg(e.target.value)}
+            />
+            <span className="text-muted-foreground">
+              {t('automation.import.lndgHelp')}
+            </span>
+          </label>
+          <Button
+            disabled={loading || (!chargeLnd.trim() && !lndg.trim())}
+            onClick={() =>
+              run({
+                variables: {
+                  charge_lnd: chargeLnd || null,
+                  lndg: lndg || null,
+                },
+              })
+            }
+          >
+            {loading && <Loader2 className="mr-1 size-4 animate-spin" />}
+            {t('automation.import.run')}
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};
+
 export const Automation = () => {
   const { data, loading, refetch } = useGetAutomationQuery({
     fetchPolicy: 'network-only',
@@ -922,6 +1306,12 @@ export const Automation = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <ImportDialog
+            onDone={config => {
+              setCfg(JSON.parse(config));
+              preview.refetch();
+            }}
+          />
           <Button
             variant="outline"
             size="sm"

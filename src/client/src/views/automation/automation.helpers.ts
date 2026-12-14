@@ -1,8 +1,16 @@
+export type RebalanceTarget = {
+  id: string;
+  inbound_target_pct?: number;
+  max_cost_pct?: number;
+  amount_sats?: number;
+};
+
 /** Client copy of the server's AutomationConfig shape (stored as JSON). */
 export type AutomationConfig = {
   simulate: boolean;
   fees: {
     enabled: boolean;
+    strategy: 'proportional' | 'bands';
     interval_hours: number;
     min_ppm: number;
     max_ppm: number;
@@ -16,7 +24,17 @@ export type AutomationConfig = {
   };
   rebalance: {
     enabled: boolean;
+    strategy: 'targets' | 'band';
     interval_minutes: number;
+    source_outbound_pct: number;
+    default_inbound_target_pct: number;
+    amount_pct: number;
+    max_cost_pct: number;
+    wait_minutes: number;
+    attempt_minutes: number;
+    rapid_fire: boolean;
+    include_private: boolean;
+    targets: RebalanceTarget[];
     low: number;
     high: number;
     target: number;
@@ -79,3 +97,14 @@ export const formatOverrides = (
 export const toPercent = (ratio: number) => Math.round(ratio * 1000) / 10;
 export const fromPercent = (percent: number) =>
   Math.min(1, Math.max(0, percent / 100));
+
+/** charge-lnd's proportional fee, to show the formula's result. */
+export const proportionalPpm = (ratio: number, min: number, max: number) =>
+  Math.max(0, Math.trunc(min + (1 - ratio) * (max - min)));
+
+/** Adds a target once; empty ids are ignored. */
+export const addTarget = (
+  targets: RebalanceTarget[],
+  id: string
+): RebalanceTarget[] =>
+  !id || targets.some(t => t.id === id) ? targets : [...targets, { id }];

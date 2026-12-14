@@ -1,5 +1,7 @@
 import {
+  addTarget,
   formatOverrides,
+  proportionalPpm,
   fromPercent,
   parseList,
   parseOverrides,
@@ -21,5 +23,15 @@ describe('automation form helpers', () => {
     expect(toPercent(0.255)).toBe(25.5);
     expect(fromPercent(150)).toBe(1);
     expect(fromPercent(30)).toBe(0.3);
+  });
+
+  it('adds a target only once', () => {
+    expect(addTarget([{ id: 'a' }], 'a')).toEqual([{ id: 'a' }]);
+    expect(addTarget([{ id: 'a' }], 'b')).toEqual([{ id: 'a' }, { id: 'b' }]);
+    expect(addTarget([], '')).toEqual([]);
+  });
+
+  it('shows the charge-lnd formula', () => {
+    expect(proportionalPpm(0.5, 1, 500)).toBe(250);
   });
 });

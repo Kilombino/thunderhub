@@ -33,6 +33,18 @@ export const GET_AUTOMATION_PREVIEW = gql`
         max_fee_ppm
         max_fee
         fee_allowed
+        sources
+        inbound_pct
+      }
+      targets {
+        id
+        alias
+        inbound_pct
+        inbound_target_pct
+        fee_ppm
+        peer_fee_ppm
+        max_cost_pct
+        state
       }
       candidates {
         public_key

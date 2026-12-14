@@ -142,6 +142,12 @@ export type AutomationIdleChannel = {
   suggestion: Scalars['String']['output'];
 };
 
+export type AutomationImportResult = {
+  __typename?: 'AutomationImportResult';
+  notes: Array<Scalars['String']['output']>;
+  state: AutomationState;
+};
+
 export type AutomationLogEntry = {
   __typename?: 'AutomationLogEntry';
   action: Scalars['String']['output'];
@@ -163,6 +169,7 @@ export type AutomationPreview = {
   rebalances: Array<AutomationRebalancePlan>;
   reserve: AutomationReserve;
   summary: AutomationSummary;
+  targets: Array<AutomationTargetStatus>;
 };
 
 export type AutomationRebalancePlan = {
@@ -172,8 +179,11 @@ export type AutomationRebalancePlan = {
   fee_allowed: Scalars['Float']['output'];
   from_alias: Scalars['String']['output'];
   from_id: Scalars['String']['output'];
+  inbound_pct?: Maybe<Scalars['Int']['output']>;
   max_fee: Scalars['Float']['output'];
   max_fee_ppm: Scalars['Int']['output'];
+  /** Targets strategy: every channel it may leave through */
+  sources?: Maybe<Array<Scalars['String']['output']>>;
   to_alias: Scalars['String']['output'];
   to_id: Scalars['String']['output'];
 };
@@ -212,6 +222,19 @@ export type AutomationSummary = {
   rebalances_30d: Scalars['Int']['output'];
   /** Simulated: what rebalancing would cost */
   simulated_cost_30d: Scalars['Float']['output'];
+};
+
+export type AutomationTargetStatus = {
+  __typename?: 'AutomationTargetStatus';
+  alias: Scalars['String']['output'];
+  fee_ppm: Scalars['Int']['output'];
+  id: Scalars['String']['output'];
+  inbound_pct: Scalars['Int']['output'];
+  inbound_target_pct: Scalars['Float']['output'];
+  max_cost_pct: Scalars['Float']['output'];
+  peer_fee_ppm: Scalars['Int']['output'];
+  /** plan, waiting, full, fee, inactive, private or missing */
+  state: Scalars['String']['output'];
 };
 
 export type BakeSuperMacaroonInput = {
@@ -845,6 +868,7 @@ export type Mutation = {
   deleteTelegramAlerts: Scalars['Boolean']['output'];
   executeTrade: ExecuteTradeResult;
   fetchLnUrl: LnUrlRequest;
+  importAutomation: AutomationImportResult;
   keysend: PayInvoice;
   lnUrlAuth: AuthResponse;
   lnUrlChannel: Scalars['String']['output'];
@@ -955,6 +979,11 @@ export type MutationExecuteTradeArgs = {
 
 export type MutationFetchLnUrlArgs = {
   url: Scalars['String']['input'];
+};
+
+export type MutationImportAutomationArgs = {
+  charge_lnd?: InputMaybe<Scalars['String']['input']>;
+  lndg?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type MutationKeysendArgs = {
