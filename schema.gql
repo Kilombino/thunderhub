@@ -84,6 +84,20 @@ type AutomationCandidate {
   updated_at: String
 }
 
+type AutomationCloseDecision {
+  alias: String!
+  criteria: [String!]!
+
+  """close, alert or skip"""
+  decision: String!
+  id: String!
+
+  """
+  ok, healthy, too_new, htlcs, splice, week_limit, offline or rebalance_target
+  """
+  reason: String!
+}
+
 type AutomationFeeProposal {
   alias: String!
   change: Boolean!
@@ -126,6 +140,7 @@ type AutomationLogEntry {
 
 type AutomationPreview {
   candidates: [AutomationCandidate!]!
+  closes: [AutomationCloseDecision!]!
   fees: [AutomationFeeProposal!]!
   idle: [AutomationIdleChannel!]!
   rebalances: [AutomationRebalancePlan!]!

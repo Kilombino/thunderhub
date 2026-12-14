@@ -113,7 +113,21 @@ export class AutomationSummary {
 }
 
 @ObjectType()
+export class AutomationCloseDecision {
+  @Field() id: string;
+  @Field() alias: string;
+  @Field(() => [String]) criteria: string[];
+  @Field({ description: 'close, alert or skip' }) decision: string;
+  @Field({
+    description:
+      'ok, healthy, too_new, htlcs, splice, week_limit, offline or rebalance_target',
+  })
+  reason: string;
+}
+
+@ObjectType()
 export class AutomationPreview {
+  @Field(() => [AutomationCloseDecision]) closes: AutomationCloseDecision[];
   @Field(() => [AutomationFeeProposal]) fees: AutomationFeeProposal[];
   @Field(() => [AutomationRebalancePlan])
   rebalances: AutomationRebalancePlan[];

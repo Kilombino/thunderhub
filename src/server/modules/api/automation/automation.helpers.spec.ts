@@ -1,5 +1,8 @@
 import {
+  CloseChannel,
+  closeDecisions,
   DEFAULT_CONFIG,
+  updateCloseWatch,
   importSettings,
   nextRapidFire,
   planTargetRebalances,
@@ -622,5 +625,142 @@ strategy = static`,
       },
     ]);
     expect(notes).toContain('charge-lnd [other] not imported');
+  });
+});
+
+describe('automatic closes', () => {
+  const cfg = {
+    ...DEFAULT_CONFIG.closes,
+    allowed: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+  };
+  const ch = (id: string, extra: Partial<CloseChannel> = {}): CloseChannel => ({
+    id,
+    alias: id,
+    partner_public_key: `pk-${id}`,
+    local: 500,
+    remote: 500,
+    active: true,
+    opened_at: NOW - 100 * DAY,
+    pending_htlcs: 0,
+    pending_splice: false,
+    ...extra,
+  });
+  const decide = (
+    channels: CloseChannel[],
+    over: Partial<Parameters<typeof closeDecisions>[0]> = {}
+  ) =>
+    Object.fromEntries(
+      closeDecisions({
+        channels,
+        cfg,
+        watch: {},
+        lastForward: {},
+        earned: {},
+        rebalanceTargets: [],
+        closesThisWeek: 0,
+        now: NOW,
+        ...over,
+      }).map(d => [d.id, d])
+    );
+
+  it('is off and confirms nothing by default, with no channel opted in', () => {
+    expect(DEFAULT_CONFIG.closes).toMatchObject({
+      enabled: false,
+      confirm_auto: false,
+      allowed: [],
+      no_forwards_days: 30,
+      offline_days: 7,
+    });
+  });
+
+  it('only ever looks at opted-in channels', () => {
+    const result = closeDecisions({
+      channels: [ch('zz')],
+      cfg,
+      watch: {},
+      lastForward: {},
+      earned: {},
+      rebalanceTargets: [],
+      closesThisWeek: 0,
+      now: NOW,
+    });
+    expect(result).toEqual([]);
+  });
+
+  it('closes on no forwards, within the weekly limit', () => {
+    const by = decide([ch('a'), ch('b')], {
+      lastForward: {},
+    });
+    expect(by.a).toMatchObject({
+      decision: 'close',
+      criteria: ['no_forwards'],
+    });
+    expect(by.b).toMatchObject({ decision: 'skip', reason: 'week_limit' });
+  });
+
+  it('leaves busy, young, HTLC and splice channels alone', () => {
+    const by = decide(
+      [
+        ch('a'),
+        ch('b', { opened_at: NOW - 5 * DAY }),
+        ch('c', { pending_htlcs: 1 }),
+        ch('d', { pending_splice: true }),
+      ],
+      { lastForward: { a: NOW - DAY }, closesThisWeek: 0 }
+    );
+    expect(by.a).toMatchObject({ decision: 'skip', reason: 'healthy' });
+    expect(by.b).toMatchObject({ decision: 'skip', reason: 'too_new' });
+    expect(by.c).toMatchObject({ decision: 'skip', reason: 'htlcs' });
+    expect(by.d).toMatchObject({ decision: 'skip', reason: 'splice' });
+  });
+
+  it('never closes an offline peer, only alerts', () => {
+    const by = decide([ch('e', { active: false })], {
+      watch: { e: { offline_since: NOW - 8 * DAY } },
+    });
+    expect(by.e).toMatchObject({ decision: 'alert', reason: 'offline' });
+  });
+
+  it('warns instead of closing the last channel to a rebalance target', () => {
+    const by = decide([ch('f')], { rebalanceTargets: ['f'] });
+    expect(by.f).toMatchObject({
+      decision: 'alert',
+      reason: 'rebalance_target',
+    });
+  });
+
+  it('combines criteria with require_all', () => {
+    const channels = [ch('g', { local: 990, remote: 10 })];
+    const watch = { g: { one_sided_since: NOW - 40 * DAY } };
+    // any: one-sided alone is enough (it also has no forwards)
+    expect(decide(channels, { watch }).g.decision).toBe('close');
+    const all = closeDecisions({
+      channels,
+      cfg: { ...cfg, require_all: true, min_earned_sats: 100 },
+      watch,
+      lastForward: {},
+      earned: { g: 500 },
+      rebalanceTargets: [],
+      closesThisWeek: 0,
+      now: NOW,
+    });
+    expect(all[0]).toMatchObject({ decision: 'skip', reason: 'healthy' });
+  });
+
+  it('starts and clears the offline and one-sided clocks', () => {
+    const watch = updateCloseWatch(
+      { h: { offline_since: NOW - DAY } },
+      [
+        { id: 'h', active: false, local: 500, remote: 500 },
+        { id: 'i', active: true, local: 999, remote: 1 },
+        { id: 'j', active: true, local: 500, remote: 500 },
+      ],
+      cfg,
+      NOW
+    );
+    expect(watch).toEqual({
+      h: { offline_since: NOW - DAY },
+      i: { one_sided_since: NOW },
+    });
   });
 });

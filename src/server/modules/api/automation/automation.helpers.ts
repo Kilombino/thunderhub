@@ -103,6 +103,32 @@ export type AutomationConfig = {
     /** A channel this one-sided (either way) counts as stuck. */
     one_sided_ratio: number;
   };
+  closes: {
+    enabled: boolean;
+    /** Real automatic closes also need this explicit confirmation. */
+    confirm_auto: boolean;
+    interval_hours: number;
+    /** Only these channels can ever be closed automatically (opt-in). */
+    allowed: string[];
+    /** Every enabled criterion must be met (else any one is enough). */
+    require_all: boolean;
+    /** No forwards in this many days; 0 = not a criterion. */
+    no_forwards_days: number;
+    /** Local share at least high_pct or at most low_pct for one_sided_days. */
+    one_sided_high_pct: number;
+    one_sided_low_pct: number;
+    one_sided_days: number;
+    /** Peer offline this many days: only an alert, never a force close. */
+    offline_days: number;
+    /** Earned less than this over earned_days; 0 = not a criterion. */
+    min_earned_sats: number;
+    earned_days: number;
+    /** Cooperative close fee, whole sat/vB (LND closes don't go below 1). */
+    max_sat_per_vbyte: number;
+    max_per_week: number;
+    /** Channels younger than this are never closed. */
+    min_age_days: number;
+  };
 };
 
 export const DEFAULT_CONFIG: AutomationConfig = {
@@ -164,6 +190,23 @@ export const DEFAULT_CONFIG: AutomationConfig = {
     exclude: [],
   },
   idle: { days: 30, one_sided_ratio: 0.98 },
+  closes: {
+    enabled: false,
+    confirm_auto: false,
+    interval_hours: 6,
+    allowed: [],
+    require_all: false,
+    no_forwards_days: 30,
+    one_sided_high_pct: 98,
+    one_sided_low_pct: 2,
+    one_sided_days: 30,
+    offline_days: 7,
+    min_earned_sats: 0,
+    earned_days: 30,
+    max_sat_per_vbyte: 2,
+    max_per_week: 1,
+    min_age_days: 30,
+  },
 };
 
 const num = (value: unknown, fallback: number, min: number, max: number) => {
@@ -218,6 +261,8 @@ export const sanitizeConfig = (raw: unknown): AutomationConfig => {
   const b = r.rebalance || {};
   const o = r.opens || {};
   const i = r.idle || {};
+  const k = r.closes || {};
+  const dk = d.closes;
 
   const minPpm = int(f.min_ppm, d.fees.min_ppm, 0, 100000);
   const maxPpm = Math.max(minPpm, int(f.max_ppm, d.fees.max_ppm, 0, 100000));
@@ -364,6 +409,33 @@ export const sanitizeConfig = (raw: unknown): AutomationConfig => {
     idle: {
       days: int(i.days, d.idle.days, 1, 365),
       one_sided_ratio: num(i.one_sided_ratio, d.idle.one_sided_ratio, 0.5, 1),
+    },
+    closes: {
+      enabled: !!k.enabled,
+      confirm_auto: !!k.confirm_auto,
+      interval_hours: num(k.interval_hours, dk.interval_hours, 1, 24 * 7),
+      allowed: strings(k.allowed),
+      require_all: !!k.require_all,
+      no_forwards_days: int(k.no_forwards_days, dk.no_forwards_days, 0, 365),
+      one_sided_high_pct: num(
+        k.one_sided_high_pct,
+        dk.one_sided_high_pct,
+        50,
+        100
+      ),
+      one_sided_low_pct: num(k.one_sided_low_pct, dk.one_sided_low_pct, 0, 50),
+      one_sided_days: int(k.one_sided_days, dk.one_sided_days, 0, 365),
+      offline_days: int(k.offline_days, dk.offline_days, 0, 365),
+      min_earned_sats: int(k.min_earned_sats, 0, 0, 1e9),
+      earned_days: int(k.earned_days, dk.earned_days, 1, 365),
+      max_sat_per_vbyte: int(
+        k.max_sat_per_vbyte,
+        dk.max_sat_per_vbyte,
+        1,
+        1000
+      ),
+      max_per_week: int(k.max_per_week, dk.max_per_week, 0, 50),
+      min_age_days: int(k.min_age_days, dk.min_age_days, 0, 3650),
     },
   };
 };
@@ -1048,4 +1120,177 @@ export const idleChannels = (
 export const dayStart = (now: number) => {
   const d = new Date(now);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+};
+
+/** When each channel started being offline or one-sided (ms), kept. */
+export type CloseWatch = Record<
+  string,
+  { offline_since?: number; one_sided_since?: number }
+>;
+
+const isOneSided = (
+  local: number,
+  remote: number,
+  cfg: AutomationConfig['closes']
+) => {
+  const share = localRatio(local, remote) * 100;
+  return share >= cfg.one_sided_high_pct || share <= cfg.one_sided_low_pct;
+};
+
+/** Starts or clears each channel's offline and one-sided clocks. */
+export const updateCloseWatch = (
+  previous: CloseWatch,
+  channels: { id: string; active: boolean; local: number; remote: number }[],
+  cfg: AutomationConfig['closes'],
+  now: number
+): CloseWatch => {
+  const next: CloseWatch = {};
+  for (const c of channels) {
+    const before = previous[c.id] || {};
+    const entry: CloseWatch[string] = {};
+    if (!c.active) entry.offline_since = before.offline_since || now;
+    if (isOneSided(c.local, c.remote, cfg))
+      entry.one_sided_since = before.one_sided_since || now;
+    if (entry.offline_since || entry.one_sided_since) next[c.id] = entry;
+  }
+  return next;
+};
+
+export type CloseChannel = {
+  id: string;
+  alias: string;
+  partner_public_key: string;
+  local: number;
+  remote: number;
+  active: boolean;
+  opened_at: number | null;
+  pending_htlcs: number;
+  pending_splice: boolean;
+};
+
+export type CloseDecision = {
+  id: string;
+  alias: string;
+  /** no_forwards, one_sided, offline, low_earnings. */
+  criteria: string[];
+  /**
+   * close, alert (offline or a rebalance target: tell, never close), or
+   * skip with a reason: healthy, too_new, htlcs, splice, week_limit.
+   */
+  decision: 'close' | 'alert' | 'skip';
+  reason: string;
+};
+
+/**
+ * Which opted-in channels would be closed now, and why. Every enabled
+ * criterion is checked; with require_all all of them must be met, else
+ * one is enough. Never: a channel not opted in, younger than min_age_days,
+ * with HTLCs in flight or a splice pending, past the weekly limit. An
+ * offline peer or the last channel to a peer that is a rebalance target
+ * only gives an alert.
+ */
+export const closeDecisions = (args: {
+  channels: CloseChannel[];
+  cfg: AutomationConfig['closes'];
+  watch: CloseWatch;
+  lastForward: Record<string, number>;
+  earned: Record<string, number>;
+  rebalanceTargets: string[];
+  closesThisWeek: number;
+  now: number;
+}): CloseDecision[] => {
+  const { cfg, now } = args;
+  const day = 86400000;
+  const perPeer = new Map<string, number>();
+  for (const c of args.channels)
+    perPeer.set(
+      c.partner_public_key,
+      (perPeer.get(c.partner_public_key) || 0) + 1
+    );
+  let closes = args.closesThisWeek;
+  const result: CloseDecision[] = [];
+
+  for (const c of args.channels) {
+    if (!cfg.allowed.includes(c.id)) continue;
+    const base = { id: c.id, alias: c.alias };
+    const watch = args.watch[c.id] || {};
+    const checks: [string, boolean, boolean][] = [];
+    if (cfg.no_forwards_days > 0) {
+      const last = args.lastForward[c.id];
+      checks.push([
+        'no_forwards',
+        true,
+        !last || now - last > cfg.no_forwards_days * day,
+      ]);
+    }
+    if (cfg.one_sided_days > 0) {
+      checks.push([
+        'one_sided',
+        true,
+        !!watch.one_sided_since &&
+          now - watch.one_sided_since >= cfg.one_sided_days * day,
+      ]);
+    }
+    if (cfg.offline_days > 0) {
+      checks.push([
+        'offline',
+        true,
+        !!watch.offline_since &&
+          now - watch.offline_since >= cfg.offline_days * day,
+      ]);
+    }
+    if (cfg.min_earned_sats > 0) {
+      checks.push([
+        'low_earnings',
+        true,
+        (args.earned[c.id] || 0) < cfg.min_earned_sats,
+      ]);
+    }
+    const met = checks.filter(([, , ok]) => ok).map(([name]) => name);
+    const triggered = checks.length
+      ? cfg.require_all
+        ? met.length === checks.length
+        : met.length > 0
+      : false;
+
+    const skip = (reason: string) =>
+      result.push({ ...base, criteria: met, decision: 'skip', reason });
+    const alert = (reason: string) =>
+      result.push({ ...base, criteria: met, decision: 'alert', reason });
+
+    if (c.opened_at && now - c.opened_at < cfg.min_age_days * day) {
+      skip('too_new');
+      continue;
+    }
+    if (!triggered) {
+      skip('healthy');
+      continue;
+    }
+    if (!c.active || met.includes('offline')) {
+      alert('offline');
+      continue;
+    }
+    if (c.pending_htlcs > 0) {
+      skip('htlcs');
+      continue;
+    }
+    if (c.pending_splice) {
+      skip('splice');
+      continue;
+    }
+    if (
+      args.rebalanceTargets.includes(c.id) &&
+      (perPeer.get(c.partner_public_key) || 0) <= 1
+    ) {
+      alert('rebalance_target');
+      continue;
+    }
+    if (closes >= cfg.max_per_week) {
+      skip('week_limit');
+      continue;
+    }
+    closes++;
+    result.push({ ...base, criteria: met, decision: 'close', reason: 'ok' });
+  }
+  return result;
 };

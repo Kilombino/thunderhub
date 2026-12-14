@@ -26,3 +26,9 @@ export const automationLog = sqliteTable('automation_log', {
   simulated: text('simulated').notNull().default('1'),
   ok: text('ok').notNull().default('1'),
 });
+
+/** Per node, when channels went offline or one-sided (auto-close clocks). */
+export const automationWatch = sqliteTable('automation_watch', {
+  node_public_key: text('node_public_key').primaryKey(),
+  data: text('data').notNull().default('{}'),
+});

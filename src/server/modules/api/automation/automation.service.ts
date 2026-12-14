@@ -5,6 +5,7 @@ import { Logger } from 'winston';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import {
   addPeer,
+  closeChannel,
   createInvoice,
   getChainBalance,
   getChainFeeRate,
@@ -24,10 +25,13 @@ import { DRIZZLE, DrizzleProvider } from '../../database/drizzle.provider';
 import { NodeService } from '../../node/node.service';
 import { AccountsService } from '../../accounts/accounts.service';
 import { TelegramAlertsService } from '../telegramAlerts/telegramAlerts.service';
+import { SpliceService } from '../splice/splice.service';
 import { describePeer } from '../../../utils/peerLabels';
 import {
   AutomationConfig,
   Candidate,
+  CloseWatch,
+  closeDecisions,
   dayStart,
   feeWithinBudget,
   FeeProposal,
@@ -38,6 +42,7 @@ import {
   planRebalances,
   planTargetRebalances,
   TargetPlan,
+  updateCloseWatch,
   waitingTargets,
   proposeFees,
   rankCandidates,
@@ -55,8 +60,8 @@ const CONFIG_MS = 60 * 1000;
 /** Blocks are assumed this long apart to date a channel by its block. */
 const BLOCK_MS = 10 * 60 * 1000;
 
-export type Module = 'fees' | 'rebalance' | 'opens';
-export const MODULES: Module[] = ['fees', 'rebalance', 'opens'];
+export type Module = 'fees' | 'rebalance' | 'opens' | 'closes';
+export const MODULES: Module[] = ['fees', 'rebalance', 'opens', 'closes'];
 
 type LogRow = {
   id: number;
@@ -104,6 +109,7 @@ export class AutomationService {
     private nodeService: NodeService,
     private accountsService: AccountsService,
     private telegram: TelegramAlertsService,
+    private spliceService: SpliceService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -627,7 +633,12 @@ export class AutomationService {
           Date.parse(row.at) >= now - days * DAY
       ).length;
 
+    const closes = cfg.closes.allowed.length
+      ? await this.closePlan(accountId, lnd, snap, cfg, log)
+      : [];
+
     return {
+      closes,
       fees: this.feeProposals(snap, cfg, log),
       rebalances,
       targets,
@@ -674,6 +685,7 @@ export class AutomationService {
       try {
         const pubkey = await this.pubkey(id);
         const cfg = await this.config(pubkey);
+        if (cfg.closes.allowed.length) await this.refreshWatch(id, pubkey, cfg);
         const due = MODULES.filter(module => this.isDue(pubkey, module, cfg));
         for (const module of due) await this.run(id, module, false);
       } catch (error: any) {
@@ -691,7 +703,10 @@ export class AutomationService {
         ? cfg.fees.enabled && cfg.fees.interval_hours * 3600 * 1000
         : module === 'rebalance'
           ? cfg.rebalance.enabled && cfg.rebalance.interval_minutes * 60 * 1000
-          : cfg.opens.mode === 'auto' && cfg.opens.interval_hours * 3600 * 1000;
+          : module === 'opens'
+            ? cfg.opens.mode === 'auto' &&
+              cfg.opens.interval_hours * 3600 * 1000
+            : cfg.closes.enabled && cfg.closes.interval_hours * 3600 * 1000;
     if (!every) return false;
     const last = this.lastRuns.get(pubkey)?.[module] || 0;
     return Date.now() - last >= every;
@@ -728,6 +743,7 @@ export class AutomationService {
       if (module === 'fees') await this.runFees(lnd, snap, cfg);
       if (module === 'rebalance') await this.runRebalance(lnd, snap, cfg);
       if (module === 'opens') await this.runOpens(lnd, snap, cfg);
+      if (module === 'closes') await this.runCloses(accountId, lnd, snap, cfg);
       const rows = await this.rows(pubkey, Date.parse(startedAt));
       return rows
         .filter(row => row.at >= startedAt)
@@ -1117,6 +1133,255 @@ export class AutomationService {
       detail: notes.join('; '),
     });
     return { state, notes };
+  }
+
+  // --- automatic closes ---------------------------------------------------
+
+  private async loadWatch(pubkey: string): Promise<CloseWatch> {
+    if (!this.drizzle) return {};
+    const { db, schema } = this.db;
+    const rows = await db
+      .select()
+      .from(schema.automationWatch)
+      .where(eq(schema.automationWatch.node_public_key, pubkey));
+    try {
+      return JSON.parse(rows[0]?.data || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  private async saveWatch(pubkey: string, watch: CloseWatch) {
+    if (!this.drizzle) return;
+    const { db, schema } = this.db;
+    const data = JSON.stringify(watch);
+    await db
+      .insert(schema.automationWatch)
+      .values({ node_public_key: pubkey, data })
+      .onConflictDoUpdate({
+        target: schema.automationWatch.node_public_key,
+        set: { data },
+      });
+  }
+
+  /** Starts or clears the offline and one-sided clocks of every channel. */
+  private async refreshWatch(
+    accountId: string,
+    pubkey: string,
+    cfg: AutomationConfig
+  ): Promise<CloseWatch> {
+    const { channels } = await getChannels({ lnd: this.lnd(accountId) });
+    const before = await this.loadWatch(pubkey);
+    const watch = updateCloseWatch(
+      before,
+      channels.map((c: any) => ({
+        id: c.id,
+        active: c.is_active,
+        local: c.local_balance,
+        remote: c.remote_balance,
+      })),
+      cfg.closes,
+      Date.now()
+    );
+    if (JSON.stringify(watch) !== JSON.stringify(before))
+      await this.saveWatch(pubkey, watch);
+    return watch;
+  }
+
+  /** What the close rules decide for the opted-in channels right now. */
+  private async closePlan(
+    accountId: string,
+    lnd: any,
+    snap: Snapshot,
+    cfg: AutomationConfig,
+    log: LogRow[]
+  ) {
+    const now = Date.now();
+    const watch = await this.refreshWatch(accountId, snap.pubkey, cfg);
+    const days = Math.max(cfg.closes.no_forwards_days, cfg.closes.earned_days);
+    const forwards = days ? await this.lastForwards(lnd, days) : [];
+    const lastForward: Record<string, number> = {};
+    const earned: Record<string, number> = {};
+    for (const f of forwards) {
+      const at = Date.parse(f.created_at);
+      for (const id of [f.incoming_channel, f.outgoing_channel]) {
+        lastForward[id] = Math.max(lastForward[id] || 0, at);
+      }
+      if (at >= now - cfg.closes.earned_days * DAY) {
+        earned[f.outgoing_channel] =
+          (earned[f.outgoing_channel] || 0) + Number(f.fee_mtokens || 0) / 1000;
+      }
+    }
+    const splicing = new Set<string>();
+    try {
+      const status = await this.spliceService.getStatus(accountId);
+      for (const c of status.channels) {
+        const p = c.pending_splice;
+        if (p && !p.dead && !(p.we_locked && p.peer_locked)) splicing.add(c.id);
+      }
+    } catch {
+      // no splicing support: nothing pending
+    }
+    const closesThisWeek = log.filter(
+      row =>
+        row.module === 'closes' &&
+        row.action === 'close' &&
+        row.ok === '1' &&
+        (row.simulated === '1') === cfg.simulate &&
+        Date.parse(row.at) >= now - 7 * DAY
+    ).length;
+    return closeDecisions({
+      channels: snap.channels.map(c => ({
+        id: c.id,
+        alias: this.alias(snap, c.partner_public_key),
+        partner_public_key: c.partner_public_key,
+        local: c.local_balance,
+        remote: c.remote_balance,
+        active: c.is_active,
+        opened_at: channelBlock(c.id)
+          ? now - (snap.height - channelBlock(c.id)) * BLOCK_MS
+          : null,
+        pending_htlcs: (c.pending_payments || []).length,
+        pending_splice: splicing.has(c.id),
+      })),
+      cfg: cfg.closes,
+      watch,
+      lastForward,
+      earned,
+      rebalanceTargets: cfg.rebalance.targets.map(t => t.id),
+      closesThisWeek,
+      now,
+    });
+  }
+
+  /**
+   * Cooperative closes of opted-in channels the rules pick, at most
+   * max_sat_per_vbyte, never forced; offline peers and the last channel to
+   * a rebalance target only get an alert (at most once a day). Real closes
+   * need the explicit confirmation and are told before and after.
+   */
+  private async runCloses(
+    accountId: string,
+    lnd: any,
+    snap: Snapshot,
+    cfg: AutomationConfig
+  ) {
+    const now = Date.now();
+    const log = await this.rows(snap.pubkey, now - 7 * DAY);
+    const decisions = await this.closePlan(accountId, lnd, snap, cfg, log);
+    let closed = 0;
+    for (const d of decisions) {
+      const why = `${d.alias}: ${d.criteria.join(', ') || '—'}`;
+      if (d.decision === 'skip') continue;
+      if (d.decision === 'alert') {
+        const recent = log.some(
+          row =>
+            row.module === 'closes' &&
+            row.action === 'alert' &&
+            row.target === d.id &&
+            Date.parse(row.at) >= now - DAY
+        );
+        if (recent) continue;
+        await this.record(snap.pubkey, cfg.simulate, {
+          module: 'closes',
+          action: 'alert',
+          target: d.id,
+          detail: `${why} (${d.reason}): not closed, check it`,
+        });
+        await this.alert(
+          snap.pubkey,
+          cfg,
+          d.reason === 'offline'
+            ? `Canal con ${d.alias}: el otro nodo lleva días desconectado. No se cierra solo (sería forzado): míralo tú.`
+            : `Canal con ${d.alias}: cumple los criterios de cierre pero es el último canal con un destino de rebalanceo. No se cierra: míralo tú.`
+        );
+        continue;
+      }
+      const channel = snap.channels.find(c => c.id === d.id);
+      if (!channel) continue;
+      let rate: number | null = null;
+      try {
+        const { tokens_per_vbyte } = await getChainFeeRate({
+          lnd,
+          confirmation_target: 6,
+        });
+        // LND's cooperative close takes whole sat/vB, at least 1; a close
+        // isn't urgent, so round the estimate down.
+        rate = Math.max(1, Math.floor(tokens_per_vbyte));
+      } catch {
+        rate = null;
+      }
+      if (rate === null || rate > cfg.closes.max_sat_per_vbyte) {
+        await this.record(snap.pubkey, cfg.simulate, {
+          module: 'closes',
+          action: 'skipped',
+          target: d.id,
+          detail: `${why}: fee ${rate ?? '?'} sat/vB above ${cfg.closes.max_sat_per_vbyte}`,
+        });
+        continue;
+      }
+      const feeEstimate = rate * 200;
+      if (cfg.simulate) {
+        await this.record(snap.pubkey, true, {
+          module: 'closes',
+          action: 'close',
+          target: d.id,
+          detail: `${why}: cooperative close at ${rate} sat/vB`,
+          cost: feeEstimate,
+        });
+        closed++;
+        continue;
+      }
+      if (!cfg.closes.confirm_auto) {
+        await this.record(snap.pubkey, false, {
+          module: 'closes',
+          action: 'skipped',
+          target: d.id,
+          detail: `${why}: automatic closes not confirmed`,
+        });
+        continue;
+      }
+      await this.alert(
+        snap.pubkey,
+        cfg,
+        `Cerrando (cooperativo) el canal con ${d.alias} a ${rate} sat/vB: ${d.criteria.join(', ')}.`
+      );
+      try {
+        const res: any = await closeChannel({
+          lnd,
+          transaction_id: channel.transaction_id,
+          transaction_vout: channel.transaction_vout,
+          tokens_per_vbyte: rate,
+          is_force_close: false,
+        } as any);
+        closed++;
+        await this.record(snap.pubkey, false, {
+          module: 'closes',
+          action: 'close',
+          target: d.id,
+          detail: `${why}: cooperative close at ${rate} sat/vB, ${res.transaction_id}`,
+          cost: feeEstimate,
+        });
+        await this.alert(
+          snap.pubkey,
+          cfg,
+          `Canal con ${d.alias} cerrado (cooperativo): ${res.transaction_id}.`
+        );
+      } catch (error: any) {
+        await this.record(snap.pubkey, false, {
+          module: 'closes',
+          action: 'close',
+          target: d.id,
+          detail: `${why}: ${JSON.stringify(error?.[1] || error?.message || error)}`,
+          ok: false,
+        });
+      }
+    }
+    await this.record(snap.pubkey, cfg.simulate, {
+      module: 'closes',
+      action: 'run',
+      detail: `${decisions.length} opted-in channels, ${closed} ${cfg.simulate ? 'would close' : 'closed'}`,
+    });
   }
 
   private async runOpens(lnd: any, snap: Snapshot, cfg: AutomationConfig) {
