@@ -12,7 +12,7 @@ describe('telegram alerts', () => {
       true
     );
     expect(isBotToken('nope')).toBe(false);
-    expect(isChatId('628227864')).toBe(true);
+    expect(isChatId('123456789')).toBe(true);
     expect(isChatId('-1001234567890')).toBe(true);
     expect(isChatId('@mychannel')).toBe(true);
     expect(isChatId('x')).toBe(false);
@@ -86,7 +86,7 @@ describe('telegram alerts', () => {
       {
         description: 'splice:1:in',
         splice: {
-          peer_label: 'PyBLOCK-Laguz',
+          peer_label: 'Some Peer',
           initiator: 'remote',
           local_delta: 0,
           remote_delta: 110000000,
@@ -94,7 +94,7 @@ describe('telegram alerts', () => {
       },
       'es'
     );
-    expect(a?.text).toContain('PyBLOCK-Laguz');
+    expect(a?.text).toContain('Some Peer');
     expect(a?.text).toContain('+110.000.000 sats (los pone el otro nodo)');
     expect(a?.text).toContain('Lo inició el otro nodo');
   });

@@ -16,7 +16,7 @@ describe('feeBump helpers', () => {
     );
     expect(kindFromLabel('splice:123:in', false)).toBe('splice');
     expect(kindFromLabel('', true)).toBe('send');
-    expect(kindFromLabel('cpfp:2e6b7af24c6179ea', true)).toBe('cpfp');
+    expect(kindFromLabel('cpfp:0123456789abcdef', true)).toBe('cpfp');
     expect(kindFromLabel(undefined, false)).toBe('receive');
   });
 
@@ -57,7 +57,7 @@ describe('feeBump helpers', () => {
     const plan = planCpfp({
       parentVsize: 501,
       parentFee: 500,
-      inputValue: 5_712_457,
+      inputValue: 2_000_000,
       inputFormat: 'p2tr',
       targetRate: 1.5,
     });
@@ -65,7 +65,7 @@ describe('feeBump helpers', () => {
     expect(plan.child_vsize).toBe(112);
     expect(plan.child_fee).toBe(Math.ceil(1.5 * 613 - 500) + 1);
     expect(plan.package_rate).toBeGreaterThanOrEqual(1.5);
-    expect(plan.child_output).toBe(5_712_457 - plan.child_fee);
+    expect(plan.child_output).toBe(2_000_000 - plan.child_fee);
   });
 
   it('refuses a target at or below what the parent already pays', () => {
