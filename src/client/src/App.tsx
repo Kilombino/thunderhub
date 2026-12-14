@@ -39,6 +39,8 @@ import PeersPage from './pages/PeersPage';
 import TransactionsPage from './pages/TransactionsPage';
 import ForwardsPage from './pages/ForwardsPage';
 import ChainPage from './pages/ChainPage';
+import SplicingsPage from './pages/SplicingsPage';
+import OffersPage from './pages/OffersPage';
 import ToolsPage from './pages/ToolsPage';
 import SwapPage from './pages/SwapPage';
 import SettingsPage from './pages/SettingsPage';
@@ -222,6 +224,8 @@ const AUTHENTICATED_ROUTES = (
     <Route path="transactions" element={<TransactionsPage />} />
     <Route path="forwards" element={<ForwardsPage />} />
     <Route path="chain" element={<ChainPage />} />
+    <Route path="splicings" element={<SplicingsPage />} />
+    <Route path="offers" element={<OffersPage />} />
     <Route path="tools" element={<ToolsPage />} />
     <Route path="swap" element={<SwapPage />} />
     <Route path="settings" element={<SettingsPage />} />

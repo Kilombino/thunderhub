@@ -11,6 +11,8 @@ import {
   Grid,
   ExternalLink,
   LucideProps,
+  Scaling,
+  Gift,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useConfigState } from '../../context/ConfigContext';
@@ -61,6 +63,8 @@ const CHANNEL = '/channels';
 const TRANS = '/transactions';
 const FORWARDS = '/forwards';
 const CHAIN_TRANS = '/chain';
+const SPLICINGS = '/splicings';
+const OFFERS = '/offers';
 const TOOLS = '/tools';
 const SETTINGS = '/settings';
 
@@ -87,6 +91,8 @@ const mainNav: NavItem[] = [
   { title: 'nav.items.transactions', link: TRANS, icon: Server },
   { title: 'nav.items.forwards', link: FORWARDS, icon: GitPullRequest },
   { title: 'nav.items.chain', link: CHAIN_TRANS, icon: LinkIcon },
+  { title: 'nav.items.splicings', link: SPLICINGS, icon: Scaling },
+  { title: 'nav.items.offers', link: OFFERS, icon: Gift },
   { title: 'nav.items.tools', link: TOOLS, icon: Shield },
 ];
 

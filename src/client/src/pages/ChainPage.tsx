@@ -1,6 +1,7 @@
 import { GridWrapper } from '../components/gridWrapper/GridWrapper';
 import { ChainTransactions } from '../views/chain/transactions/ChainTransactions';
 import { ChainUtxos } from '../views/chain/utxos/ChainUtxos';
+import { PendingChainTransactions } from '../views/chain/pending/PendingChainTransactions';
 import { Card, CardContent } from '@/components/ui/card';
 import { useState } from 'react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -32,6 +33,8 @@ const ChainView = () => {
           </ToggleGroup>
         </div>
       </div>
+
+      <PendingChainTransactions />
 
       <Card>
         <CardContent>
