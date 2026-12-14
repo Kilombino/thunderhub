@@ -181,3 +181,56 @@ export const isBolt12Payment = (payment: {
     (route?.hops || []).some(hop => hop.channel === '0x0x0')
   );
 };
+
+/** One of this node's own offers, as the Offers page shows it. */
+export const mapOwnOffer = (o: any, nowSeconds = Date.now() / 1000) => {
+  const expiry = Number(o?.absolute_expiry || 0);
+  return {
+    offer_id: toHex(o?.offer_id),
+    bolt12: o?.bolt12 || '',
+    description: o?.description || undefined,
+    issuer: o?.issuer || undefined,
+    label: o?.label || undefined,
+    amount: Math.floor(Number(o?.amount_msat || 0) / 1000),
+    expires_at: expiry ? new Date(expiry * 1000).toISOString() : undefined,
+    created_at: new Date(Number(o?.created_at || 0) * 1000).toISOString(),
+    active: !!o?.active,
+    expired: !!expiry && expiry <= nowSeconds,
+    invoices_issued: Number(o?.invoices_issued || 0),
+    num_paths: Number(o?.num_paths || 0),
+    names_node: toHex(o?.issuer_id).length > 0,
+    path_introduction_nodes: (o?.path_introduction_nodes || []).map(toHex),
+  };
+};
+
+/** CreateOffer request from the form. Hiding the node implies paths. */
+export const buildCreateOffer = (
+  input: {
+    description?: string;
+    amount?: number;
+    expiry_seconds?: number;
+    issuer?: string;
+    label?: string;
+    hide_node?: boolean;
+    with_paths?: boolean;
+  },
+  nowSeconds = Math.floor(Date.now() / 1000)
+) => {
+  const amount = Math.floor(Number(input.amount || 0));
+  if (amount < 0) throw new Error('Invalid amount');
+  const description = (input.description || '').trim();
+  if (amount > 0 && !description) {
+    throw new Error('An offer with an amount needs a description');
+  }
+  const expiry = Math.floor(Number(input.expiry_seconds || 0));
+  if (expiry < 0) throw new Error('Invalid expiry');
+  return {
+    description,
+    amount_msat: String(amount * 1000),
+    absolute_expiry: expiry ? String(nowSeconds + expiry) : '0',
+    issuer: (input.issuer || '').trim(),
+    label: (input.label || '').trim(),
+    with_paths: !!input.with_paths || !!input.hide_node,
+    no_issuer_id: !!input.hide_node,
+  };
+};

@@ -2,11 +2,40 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { CurrentUser } from '../../security/security.decorators';
 import { UserId } from '../../security/security.types';
 import { OffersService } from './offers.service';
-import { Bolt12Receipt, DecodedBolt12, PayOfferResult } from './offers.types';
+import {
+  Bolt12Receipt,
+  CreateOfferInput,
+  CreateOfferResult,
+  DecodedBolt12,
+  OwnBolt12Offer,
+  PayOfferResult,
+} from './offers.types';
 
 @Resolver()
 export class OffersResolver {
   constructor(private offersService: OffersService) {}
+
+  @Query(() => [OwnBolt12Offer], { description: "This node's own offers" })
+  async getOwnOffers(@CurrentUser() { id }: UserId) {
+    return this.offersService.listOwn(id);
+  }
+
+  @Mutation(() => CreateOfferResult)
+  async createOffer(
+    @CurrentUser() { id }: UserId,
+    @Args('input') input: CreateOfferInput
+  ) {
+    return this.offersService.create(id, input);
+  }
+
+  @Mutation(() => Boolean)
+  async setOfferActive(
+    @CurrentUser() { id }: UserId,
+    @Args('offer_id') offerId: string,
+    @Args('active') active: boolean
+  ) {
+    return this.offersService.setActive(id, offerId, active);
+  }
 
   @Query(() => DecodedBolt12)
   async decodeBolt12(

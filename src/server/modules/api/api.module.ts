@@ -26,6 +26,8 @@ import { PublicModule } from './public/public.module';
 import { CoinControlModule } from './coinControl/coinControl.module';
 import { OffersModule } from './offers/offers.module';
 import { SpliceModule } from './splice/splice.module';
+import { FeeBumpModule } from './feeBump/feeBump.module';
+import { TelegramAlertsModule } from './telegramAlerts/telegramAlerts.module';
 
 @Module({
   imports: [
@@ -56,6 +58,8 @@ import { SpliceModule } from './splice/splice.module';
     CoinControlModule,
     OffersModule,
     SpliceModule,
+    FeeBumpModule,
+    TelegramAlertsModule,
   ],
 })
 export class ApiModule {}

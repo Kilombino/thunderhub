@@ -16,8 +16,10 @@ import { NodeService } from '../node/node.service';
 import { UserConfigService } from '../api/userConfig/userConfig.service';
 import { getNetwork } from 'src/server/utils/network';
 import { ProviderRegistryService } from '../node/provider-registry.service';
+import { TelegramAlertsService } from '../api/telegramAlerts/telegramAlerts.service';
 
 const restartSubscriptionTimeMs = 1000 * 30;
+const maxRestartTimeMs = 1000 * 60 * 5;
 
 type SubscriptionNode = {
   id: string;
@@ -38,8 +40,17 @@ export class SubService implements OnApplicationBootstrap {
     private configService: ConfigService,
     private nodeService: NodeService,
     private userConfigService: UserConfigService,
+    private telegramAlerts: TelegramAlertsService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
+
+  /** To the browser (SSE) and, when set up in Settings, to Telegram. */
+  private emit(node: any, event: string, data: any) {
+    this.sseService.emit(node.id, event, data);
+    if (node.pubkey) {
+      this.telegramAlerts.handle(node.pubkey, node.connection, event, data);
+    }
+  }
 
   async onApplicationBootstrap(): Promise<void> {
     const disabled = this.configService.get('subscriptions.disableAll');
@@ -133,6 +144,9 @@ export class SubService implements OnApplicationBootstrap {
 
                 this.logger.info(`Connected to ${names.join(', ')}`);
 
+                // A working connection starts the backoff again from scratch.
+                this.retryCount = 0;
+
                 return unique;
               },
             ],
@@ -164,7 +178,7 @@ export class SubService implements OnApplicationBootstrap {
 
                     sub.on('invoice_updated', data => {
                       this.logger.info('invoice_updated', { node: node.name });
-                      this.sseService.emit(node.id, 'invoice_updated', data);
+                      this.emit(node, 'invoice_updated', data);
 
                       return;
                     });
@@ -217,7 +231,7 @@ export class SubService implements OnApplicationBootstrap {
 
                     sub.on('payment', data => {
                       this.logger.info('payment', { node: node.name });
-                      this.sseService.emit(node.id, 'payment', data);
+                      this.emit(node, 'payment', data);
 
                       return;
                     });
@@ -268,7 +282,7 @@ export class SubService implements OnApplicationBootstrap {
 
                     sub.on('forward', data => {
                       this.logger.info('forward', { node: node.name });
-                      this.sseService.emit(node.id, 'forward', data);
+                      this.emit(node, 'forward', data);
 
                       return;
                     });
@@ -332,21 +346,21 @@ export class SubService implements OnApplicationBootstrap {
 
                     sub.on('channel_closed', data => {
                       this.logger.info('channel_closed', { node: node.name });
-                      this.sseService.emit(node.id, 'channel_closed', data);
+                      this.emit(node, 'channel_closed', data);
 
                       return;
                     });
 
                     sub.on('channel_opened', data => {
                       this.logger.info('channel_opened', { node: node.name });
-                      this.sseService.emit(node.id, 'channel_opened', data);
+                      this.emit(node, 'channel_opened', data);
 
                       return;
                     });
 
                     sub.on('channel_opening', data => {
                       this.logger.info('channel_opening', { node: node.name });
-                      this.sseService.emit(node.id, 'channel_opening', data);
+                      this.emit(node, 'channel_opening', data);
 
                       return;
                     });
@@ -401,7 +415,7 @@ export class SubService implements OnApplicationBootstrap {
                       // The raw transaction is not needed by the page.
                       const tx = { ...(data || {}) };
                       delete tx.transaction;
-                      this.sseService.emit(node.id, 'chain_transaction', tx);
+                      this.emit(node, 'chain_transaction', tx);
 
                       return;
                     });
@@ -425,10 +439,8 @@ export class SubService implements OnApplicationBootstrap {
             this.subscriptions.forEach(sub => sub.removeAllListeners());
             this.subscriptions = [];
             this.logger.error(err?.message || '.....');
-            if (err?.message === 'UnableToConnectToAnyNode') {
-              next('UnableToConnectToAnyNode');
-              return;
-            }
+            // XBT fork: LND still starting (after a restart) is not a reason to stop
+            // listening for good; it is retried like any other error below.
             if (err) {
               this.logger.error('AsyncAuto error:', err);
             } else {
@@ -437,12 +449,13 @@ export class SubService implements OnApplicationBootstrap {
 
             this.retryCount = this.retryCount + 1;
 
-            if (this.retryCount >= 4) {
-              next('Max retries attempted');
-              return;
-            }
-
-            const retryTime = restartSubscriptionTimeMs * this.retryCount;
+            // XBT fork: never give up. Upstream stopped after 4 failures for good, so after
+            // a few LND restarts the page stopped getting live events until ThunderHub was
+            // restarted. Back off up to 5 minutes and keep trying.
+            const retryTime = Math.min(
+              restartSubscriptionTimeMs * this.retryCount,
+              maxRestartTimeMs
+            );
 
             const message = `Restarting subscription (Retry: ${this.retryCount}) after ${retryTime} ms`;
             this.logger.warn(message);

@@ -1,4 +1,6 @@
 import {
+  buildCreateOffer,
+  mapOwnOffer,
   isBolt12Offer,
   isBolt12Payment,
   mapDecodedBolt12,
@@ -175,5 +177,52 @@ describe('receipt checks', () => {
       chains: ['ab'],
     });
     expect(mapDecodedInvoice({ type: 'offer', offer: {} } as any)).toBeNull();
+  });
+});
+
+describe('own offers', () => {
+  it('hiding the node adds blinded paths and drops the node id', () => {
+    const req = buildCreateOffer({ hide_node: true }, 1000);
+    expect(req).toMatchObject({
+      with_paths: true,
+      no_issuer_id: true,
+      absolute_expiry: '0',
+      amount_msat: '0',
+    });
+  });
+
+  it('expiry is relative to now and amount is in sats', () => {
+    const req = buildCreateOffer(
+      { amount: 21, description: 'café', expiry_seconds: 3600 },
+      1000
+    );
+    expect(req.absolute_expiry).toBe('4600');
+    expect(req.amount_msat).toBe('21000');
+  });
+
+  it('an amount needs a description', () => {
+    expect(() => buildCreateOffer({ amount: 5 })).toThrow(/description/);
+  });
+
+  it('maps an offer from LND', () => {
+    const o = mapOwnOffer(
+      {
+        offer_id: Buffer.alloc(32, 1),
+        bolt12: 'lno1x',
+        amount_msat: '21000',
+        absolute_expiry: '100',
+        created_at: '50',
+        active: true,
+        issuer_id: Buffer.alloc(0),
+        path_introduction_nodes: [Buffer.from('02ab', 'hex')],
+      },
+      200
+    );
+    expect(o).toMatchObject({
+      amount: 21,
+      expired: true,
+      names_node: false,
+      path_introduction_nodes: ['02ab'],
+    });
   });
 });

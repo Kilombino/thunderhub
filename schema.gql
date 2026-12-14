@@ -398,6 +398,29 @@ type CreateMacaroon {
   hex: String!
 }
 
+input CreateOfferInput {
+  """Sats; 0 or empty for any amount"""
+  amount: Float
+  description: String
+
+  """Seconds; empty for never"""
+  expiry_seconds: Int
+
+  """Leave the node id out: payers reach it only by blinded paths"""
+  hide_node: Boolean
+  issuer: String
+  label: String
+
+  """Add blinded paths"""
+  with_paths: Boolean
+}
+
+type CreateOfferResult {
+  """false when the same offer already existed"""
+  created: Boolean!
+  offer: OwnBolt12Offer!
+}
+
 type CurrentNode {
   capabilities: NodeCapabilities!
   created_at: String
@@ -470,6 +493,40 @@ type ExecuteTradeResult {
   payment_preimage: String
   sats_amount: String
   success: Boolean!
+}
+
+type FeeBumpProposal {
+  """Fee of the new transaction (replacement or child)"""
+  fee: Float!
+
+  """Rate of the new transaction alone"""
+  fee_rate: Float!
+  id: String!
+
+  """rbf or cpfp"""
+  method: String!
+
+  """Fee the original transaction pays"""
+  original_fee: Float!
+  original_rate: Float!
+
+  """CPFP: rate of parent and child together"""
+  package_rate: Float
+  requested_rate: Float!
+  transaction_id: String!
+  vsize: Int!
+
+  """Sats that go back to the wallet"""
+  wallet_output: Float!
+}
+
+type FeeBumpResult {
+  """The new transaction was handed to the network"""
+  broadcast: Boolean!
+
+  """Signed transaction (dry run only)"""
+  transaction: String
+  transaction_id: String!
 }
 
 type Forward {
@@ -611,13 +668,17 @@ type Mutation {
     transaction_id: String!
   ): ChainFeeBump!
   cancelCoinControlChannel(pending_channel_id: String!): Boolean!
+  cancelFeeBump(id: String!): Boolean!
   claimBoltzTransaction(destination: String!, fee: Float!, id: String!, lockupAddress: String!, preimage: String!, privateKey: String!, redeem: String!): String!
   closeChannel(forceClose: Boolean, id: String!, targetConfirmations: Float, tokensPerVByte: Float): OpenOrCloseChannel!
   confirmCoinControlChannel(pending_channel_id: String!): CoinControlChannelResult!
+  confirmFeeBump(dry_run: Boolean = false, id: String!): FeeBumpResult!
   createAddress(type: String! = "p2tr"): String!
   createBoltzReverseSwap(address: String, amount: Float!): CreateBoltzReverseSwapType!
   createInvoice(amount: Float!, description: String, includePrivate: Boolean, secondsUntil: Float): CreateInvoice!
   createMacaroon(permissions: NetworkInfoInput!): CreateMacaroon!
+  createOffer(input: CreateOfferInput!): CreateOfferResult!
+  deleteTelegramAlerts: Boolean!
   executeTrade(input: ExecuteTradeInput!): ExecuteTradeResult!
   fetchLnUrl(url: String!): LnUrlRequest!
   keysend(destination: String, message: String, tokens: Float!): PayInvoice!
@@ -640,13 +701,23 @@ type Mutation {
     tokens: Float
   ): PayOfferResult!
   prepareCoinControlChannel(input: PrepareCoinControlChannelInput!): CoinControlChannelProposal!
+  prepareFeeBump(
+    fee_rate: Float!
+
+    """rbf or cpfp"""
+    method: String!
+    transaction_id: String!
+  ): FeeBumpProposal!
   public: PublicMutation!
   removePeer(publicKey: String): Boolean!
   removeTwofaSecret(token: String!): Boolean!
+  saveTelegramAlerts(input: TelegramAlertsInput!): TelegramAlertsConfig!
   sendToAddress(address: String!, fee: Float, sendAll: Boolean, target: Float, tokens: Float): ChainAddressSend!
+  setOfferActive(active: Boolean!, offer_id: String!): Boolean!
   spliceChannel(input: SpliceInput!): SpliceResult!
   taproot_assets: TaprootAssetsMutations!
   team: TeamMutations!
+  testTelegramAlerts: Boolean!
   toggleConfig(field: ConfigFields!): Boolean!
   updateFees(base_fee_tokens: Float, cltv_delta: Float, fee_rate: Float, max_htlc_mtokens: String, min_htlc_mtokens: String, transaction_id: String, transaction_vout: Float): Boolean!
   updateMultipleFees(channels: [UpdateRoutingFeesParams!]!): Boolean!
@@ -757,6 +828,31 @@ type OpenOrCloseChannel {
   transactionOutputIndex: String!
 }
 
+type OwnBolt12Offer {
+  active: Boolean!
+
+  """Amount in sats, 0 lets the payer choose"""
+  amount: Float!
+  bolt12: String!
+  created_at: String!
+  description: String
+  expired: Boolean!
+
+  """ISO 8601 expiry, null for never"""
+  expires_at: String
+  invoices_issued: Int!
+  issuer: String
+
+  """A note kept on this node only"""
+  label: String
+
+  """The offer names this node (issuer id present)"""
+  names_node: Boolean!
+  num_paths: Int!
+  offer_id: String!
+  path_introduction_nodes: [String!]!
+}
+
 type PayInvoice {
   fee: Float!
   fee_mtokens: String!
@@ -850,6 +946,31 @@ type Peer {
   socket: String!
   tokens_received: Float!
   tokens_sent: Float!
+}
+
+type PendingChainTransaction {
+  can_cpfp: Boolean!
+  can_rbf: Boolean!
+  cpfp_tokens: Float
+  cpfp_vout: Int
+  created_at: String!
+
+  """Whole-transaction fee, sats"""
+  fee: Float
+  fee_rate: Float
+  id: String!
+
+  """send, receive, channel_open, channel_close, splice, sweep or other"""
+  kind: String!
+  label: String
+  min_rbf_rate: Float
+
+  """Why RBF is not offered"""
+  rbf_refusal: String
+
+  """Net change to the wallet, sats"""
+  tokens: Float!
+  vsize: Int
 }
 
 type PendingChannel {
@@ -1003,11 +1124,17 @@ type Query {
   getNode(publicKey: String!, withoutChannels: Boolean): Node!
   getNodeBalances: Balances!
   getNodeInfo: NodeInfo!
+
+  """This node's own offers"""
+  getOwnOffers: [OwnBolt12Offer!]!
   getPayment(id: String!): PaymentType!
   getPayments(token: String): GetPaymentsType!
   getPeers: [Peer!]!
+  getPendingChainTransactions: [PendingChainTransaction!]!
   getPendingChannels: [PendingChannel!]!
+  getSpliceHistory: [SpliceHistoryChannel!]!
   getSpliceStatus: SpliceStatus!
+  getTelegramAlerts: TelegramAlertsConfig!
   getTradeQuote(input: TradeQuoteInput!): TradeQuoteResult!
   getTwofaSecret: TwofaResult!
   getUtxos: [Utxo!]!
@@ -1119,6 +1246,50 @@ type SpliceEstimate {
   refusal_code: String
   sat_per_vbyte: Float!
   vbytes: Float!
+}
+
+type SpliceHistoryChannel {
+  capacity: Float!
+
+  """Original short channel id"""
+  channel_id: String!
+  channel_point: String!
+  closing_txid: String
+  is_open: Boolean!
+  original_capacity: Float
+  original_channel_point: String!
+  partner_public_key: String!
+  peer_alias: String
+  splices: [SpliceHistoryEntry!]!
+}
+
+type SpliceHistoryEntry {
+  """Change of capacity, sats"""
+  amount: Float
+
+  """The funding output was guessed by script type"""
+  approximate: Boolean!
+  block_height: Int
+  capacity_after: Float
+  capacity_before: Float
+  confirmed: Boolean!
+
+  """in, out or unknown"""
+  direction: String!
+
+  """Whole-transaction fee, sats"""
+  fee: Float
+
+  """local, remote, both or unknown"""
+  initiator: String
+
+  """The wallet labelled it as its own splice"""
+  labeled: Boolean!
+
+  """Block time, ISO 8601"""
+  time: String
+  txid: String!
+  vsize: Int
 }
 
 input SpliceInput {
@@ -1413,6 +1584,50 @@ type TeamMutations {
   add_node(input: AddNodeInput!): AddNodeResult!
   delete_node(slug: String!): DeleteNodeResult!
   edit_node(input: EditNodeInput!): EditNodeResult!
+}
+
+type TelegramAlertEvents {
+  chain_in: Boolean!
+  chain_out: Boolean!
+  channel_close: Boolean!
+  channel_open: Boolean!
+  forwards: Boolean!
+  invoices: Boolean!
+  payments: Boolean!
+  splices: Boolean!
+}
+
+input TelegramAlertEventsInput {
+  chain_in: Boolean!
+  chain_out: Boolean!
+  channel_close: Boolean!
+  channel_open: Boolean!
+  forwards: Boolean!
+  invoices: Boolean!
+  payments: Boolean!
+  splices: Boolean!
+}
+
+type TelegramAlertsConfig {
+  """A database is available to keep the settings"""
+  available: Boolean!
+  chat_id: String
+  configured: Boolean!
+  enabled: Boolean!
+  events: TelegramAlertEvents!
+  language: String!
+
+  """Last characters of the bot token"""
+  token_hint: String
+}
+
+input TelegramAlertsInput {
+  """Empty keeps the saved token"""
+  bot_token: String
+  chat_id: String!
+  enabled: Boolean!
+  events: TelegramAlertEventsInput!
+  language: String!
 }
 
 type TradeInvoice {

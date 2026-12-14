@@ -204,3 +204,57 @@ export class SpliceResult {
   })
   timed_out: boolean;
 }
+
+@ObjectType()
+export class SpliceHistoryEntry {
+  @Field()
+  txid: string;
+  @Field({ nullable: true, description: 'Block time, ISO 8601' })
+  time?: string;
+  @Field()
+  confirmed: boolean;
+  @Field(() => Int, { nullable: true })
+  block_height?: number;
+  @Field({ nullable: true })
+  capacity_before?: number;
+  @Field({ nullable: true })
+  capacity_after?: number;
+  @Field({ nullable: true, description: 'Change of capacity, sats' })
+  amount?: number;
+  @Field({ description: 'in, out or unknown' })
+  direction: string;
+  @Field({ nullable: true, description: 'Whole-transaction fee, sats' })
+  fee?: number;
+  @Field(() => Int, { nullable: true })
+  vsize?: number;
+  @Field({ nullable: true, description: 'local, remote, both or unknown' })
+  initiator?: string;
+  @Field({ description: 'The wallet labelled it as its own splice' })
+  labeled: boolean;
+  @Field({ description: 'The funding output was guessed by script type' })
+  approximate: boolean;
+}
+
+@ObjectType()
+export class SpliceHistoryChannel {
+  @Field({ description: 'Original short channel id' })
+  channel_id: string;
+  @Field()
+  original_channel_point: string;
+  @Field()
+  channel_point: string;
+  @Field()
+  partner_public_key: string;
+  @Field({ nullable: true })
+  peer_alias?: string;
+  @Field()
+  is_open: boolean;
+  @Field({ nullable: true })
+  closing_txid?: string;
+  @Field()
+  capacity: number;
+  @Field({ nullable: true })
+  original_capacity?: number;
+  @Field(() => [SpliceHistoryEntry])
+  splices: SpliceHistoryEntry[];
+}

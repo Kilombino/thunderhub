@@ -1,4 +1,4 @@
-import { Field, Int, ObjectType } from '@nestjs/graphql';
+import { Field, InputType, Int, ObjectType } from '@nestjs/graphql';
 
 @ObjectType()
 export class Bolt12Offer {
@@ -98,4 +98,65 @@ export class PayOfferResult {
   fee_msat: string;
   @Field(() => Bolt12Receipt, { nullable: true })
   receipt: Bolt12Receipt | null;
+}
+
+@ObjectType()
+export class OwnBolt12Offer {
+  @Field()
+  offer_id: string;
+  @Field()
+  bolt12: string;
+  @Field({ nullable: true })
+  description?: string;
+  @Field({ nullable: true })
+  issuer?: string;
+  @Field({ nullable: true, description: 'A note kept on this node only' })
+  label?: string;
+  @Field({ description: 'Amount in sats, 0 lets the payer choose' })
+  amount: number;
+  @Field({ nullable: true, description: 'ISO 8601 expiry, null for never' })
+  expires_at?: string;
+  @Field()
+  created_at: string;
+  @Field()
+  active: boolean;
+  @Field()
+  expired: boolean;
+  @Field(() => Int)
+  invoices_issued: number;
+  @Field(() => Int)
+  num_paths: number;
+  @Field({ description: 'The offer names this node (issuer id present)' })
+  names_node: boolean;
+  @Field(() => [String])
+  path_introduction_nodes: string[];
+}
+
+@InputType()
+export class CreateOfferInput {
+  @Field({ nullable: true })
+  description?: string;
+  @Field({ nullable: true, description: 'Sats; 0 or empty for any amount' })
+  amount?: number;
+  @Field(() => Int, { nullable: true, description: 'Seconds; empty for never' })
+  expiry_seconds?: number;
+  @Field({ nullable: true })
+  issuer?: string;
+  @Field({ nullable: true })
+  label?: string;
+  @Field({
+    nullable: true,
+    description: 'Leave the node id out: payers reach it only by blinded paths',
+  })
+  hide_node?: boolean;
+  @Field({ nullable: true, description: 'Add blinded paths' })
+  with_paths?: boolean;
+}
+
+@ObjectType()
+export class CreateOfferResult {
+  @Field(() => OwnBolt12Offer)
+  offer: OwnBolt12Offer;
+  @Field({ description: 'false when the same offer already existed' })
+  created: boolean;
 }

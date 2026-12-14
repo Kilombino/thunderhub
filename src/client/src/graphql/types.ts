@@ -448,6 +448,27 @@ export type CreateMacaroon = {
   hex: Scalars['String']['output'];
 };
 
+export type CreateOfferInput = {
+  /** Sats; 0 or empty for any amount */
+  amount?: InputMaybe<Scalars['Float']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Seconds; empty for never */
+  expiry_seconds?: InputMaybe<Scalars['Int']['input']>;
+  /** Leave the node id out: payers reach it only by blinded paths */
+  hide_node?: InputMaybe<Scalars['Boolean']['input']>;
+  issuer?: InputMaybe<Scalars['String']['input']>;
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Add blinded paths */
+  with_paths?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type CreateOfferResult = {
+  __typename?: 'CreateOfferResult';
+  /** false when the same offer already existed */
+  created: Scalars['Boolean']['output'];
+  offer: OwnBolt12Offer;
+};
+
 export type CurrentNode = {
   __typename?: 'CurrentNode';
   capabilities: NodeCapabilities;
@@ -524,6 +545,36 @@ export type ExecuteTradeResult = {
   payment_preimage?: Maybe<Scalars['String']['output']>;
   sats_amount?: Maybe<Scalars['String']['output']>;
   success: Scalars['Boolean']['output'];
+};
+
+export type FeeBumpProposal = {
+  __typename?: 'FeeBumpProposal';
+  /** Fee of the new transaction (replacement or child) */
+  fee: Scalars['Float']['output'];
+  /** Rate of the new transaction alone */
+  fee_rate: Scalars['Float']['output'];
+  id: Scalars['String']['output'];
+  /** rbf or cpfp */
+  method: Scalars['String']['output'];
+  /** Fee the original transaction pays */
+  original_fee: Scalars['Float']['output'];
+  original_rate: Scalars['Float']['output'];
+  /** CPFP: rate of parent and child together */
+  package_rate?: Maybe<Scalars['Float']['output']>;
+  requested_rate: Scalars['Float']['output'];
+  transaction_id: Scalars['String']['output'];
+  vsize: Scalars['Int']['output'];
+  /** Sats that go back to the wallet */
+  wallet_output: Scalars['Float']['output'];
+};
+
+export type FeeBumpResult = {
+  __typename?: 'FeeBumpResult';
+  /** The new transaction was handed to the network */
+  broadcast: Scalars['Boolean']['output'];
+  /** Signed transaction (dry run only) */
+  transaction?: Maybe<Scalars['String']['output']>;
+  transaction_id: Scalars['String']['output'];
 };
 
 export type Forward = {
@@ -671,13 +722,17 @@ export type Mutation = {
   bakeSuperMacaroon: SuperMacaroon;
   bumpChainTransactionFee: ChainFeeBump;
   cancelCoinControlChannel: Scalars['Boolean']['output'];
+  cancelFeeBump: Scalars['Boolean']['output'];
   claimBoltzTransaction: Scalars['String']['output'];
   closeChannel: OpenOrCloseChannel;
   confirmCoinControlChannel: CoinControlChannelResult;
+  confirmFeeBump: FeeBumpResult;
   createAddress: Scalars['String']['output'];
   createBoltzReverseSwap: CreateBoltzReverseSwapType;
   createInvoice: CreateInvoice;
   createMacaroon: CreateMacaroon;
+  createOffer: CreateOfferResult;
+  deleteTelegramAlerts: Scalars['Boolean']['output'];
   executeTrade: ExecuteTradeResult;
   fetchLnUrl: LnUrlRequest;
   keysend: PayInvoice;
@@ -690,13 +745,17 @@ export type Mutation = {
   pay: Scalars['Boolean']['output'];
   payOffer: PayOfferResult;
   prepareCoinControlChannel: CoinControlChannelProposal;
+  prepareFeeBump: FeeBumpProposal;
   public: PublicMutation;
   removePeer: Scalars['Boolean']['output'];
   removeTwofaSecret: Scalars['Boolean']['output'];
+  saveTelegramAlerts: TelegramAlertsConfig;
   sendToAddress: ChainAddressSend;
+  setOfferActive: Scalars['Boolean']['output'];
   spliceChannel: SpliceResult;
   taproot_assets: TaprootAssetsMutations;
   team: TeamMutations;
+  testTelegramAlerts: Scalars['Boolean']['output'];
   toggleConfig: Scalars['Boolean']['output'];
   updateFees: Scalars['Boolean']['output'];
   updateMultipleFees: Scalars['Boolean']['output'];
@@ -724,6 +783,10 @@ export type MutationCancelCoinControlChannelArgs = {
   pending_channel_id: Scalars['String']['input'];
 };
 
+export type MutationCancelFeeBumpArgs = {
+  id: Scalars['String']['input'];
+};
+
 export type MutationClaimBoltzTransactionArgs = {
   destination: Scalars['String']['input'];
   fee: Scalars['Float']['input'];
@@ -745,6 +808,11 @@ export type MutationConfirmCoinControlChannelArgs = {
   pending_channel_id: Scalars['String']['input'];
 };
 
+export type MutationConfirmFeeBumpArgs = {
+  dry_run?: InputMaybe<Scalars['Boolean']['input']>;
+  id: Scalars['String']['input'];
+};
+
 export type MutationCreateAddressArgs = {
   type?: Scalars['String']['input'];
 };
@@ -763,6 +831,10 @@ export type MutationCreateInvoiceArgs = {
 
 export type MutationCreateMacaroonArgs = {
   permissions: NetworkInfoInput;
+};
+
+export type MutationCreateOfferArgs = {
+  input: CreateOfferInput;
 };
 
 export type MutationExecuteTradeArgs = {
@@ -827,6 +899,12 @@ export type MutationPrepareCoinControlChannelArgs = {
   input: PrepareCoinControlChannelInput;
 };
 
+export type MutationPrepareFeeBumpArgs = {
+  fee_rate: Scalars['Float']['input'];
+  method: Scalars['String']['input'];
+  transaction_id: Scalars['String']['input'];
+};
+
 export type MutationRemovePeerArgs = {
   publicKey?: InputMaybe<Scalars['String']['input']>;
 };
@@ -835,12 +913,21 @@ export type MutationRemoveTwofaSecretArgs = {
   token: Scalars['String']['input'];
 };
 
+export type MutationSaveTelegramAlertsArgs = {
+  input: TelegramAlertsInput;
+};
+
 export type MutationSendToAddressArgs = {
   address: Scalars['String']['input'];
   fee?: InputMaybe<Scalars['Float']['input']>;
   sendAll?: InputMaybe<Scalars['Boolean']['input']>;
   target?: InputMaybe<Scalars['Float']['input']>;
   tokens?: InputMaybe<Scalars['Float']['input']>;
+};
+
+export type MutationSetOfferActiveArgs = {
+  active: Scalars['Boolean']['input'];
+  offer_id: Scalars['String']['input'];
 };
 
 export type MutationSpliceChannelArgs = {
@@ -982,6 +1069,28 @@ export type OpenOrCloseChannel = {
   transactionOutputIndex: Scalars['String']['output'];
 };
 
+export type OwnBolt12Offer = {
+  __typename?: 'OwnBolt12Offer';
+  active: Scalars['Boolean']['output'];
+  /** Amount in sats, 0 lets the payer choose */
+  amount: Scalars['Float']['output'];
+  bolt12: Scalars['String']['output'];
+  created_at: Scalars['String']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  expired: Scalars['Boolean']['output'];
+  /** ISO 8601 expiry, null for never */
+  expires_at?: Maybe<Scalars['String']['output']>;
+  invoices_issued: Scalars['Int']['output'];
+  issuer?: Maybe<Scalars['String']['output']>;
+  /** A note kept on this node only */
+  label?: Maybe<Scalars['String']['output']>;
+  /** The offer names this node (issuer id present) */
+  names_node: Scalars['Boolean']['output'];
+  num_paths: Scalars['Int']['output'];
+  offer_id: Scalars['String']['output'];
+  path_introduction_nodes: Array<Scalars['String']['output']>;
+};
+
 export type PayInvoice = {
   __typename?: 'PayInvoice';
   fee: Scalars['Float']['output'];
@@ -1078,6 +1187,28 @@ export type Peer = {
   socket: Scalars['String']['output'];
   tokens_received: Scalars['Float']['output'];
   tokens_sent: Scalars['Float']['output'];
+};
+
+export type PendingChainTransaction = {
+  __typename?: 'PendingChainTransaction';
+  can_cpfp: Scalars['Boolean']['output'];
+  can_rbf: Scalars['Boolean']['output'];
+  cpfp_tokens?: Maybe<Scalars['Float']['output']>;
+  cpfp_vout?: Maybe<Scalars['Int']['output']>;
+  created_at: Scalars['String']['output'];
+  /** Whole-transaction fee, sats */
+  fee?: Maybe<Scalars['Float']['output']>;
+  fee_rate?: Maybe<Scalars['Float']['output']>;
+  id: Scalars['String']['output'];
+  /** send, receive, channel_open, channel_close, splice, sweep or other */
+  kind: Scalars['String']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  min_rbf_rate?: Maybe<Scalars['Float']['output']>;
+  /** Why RBF is not offered */
+  rbf_refusal?: Maybe<Scalars['String']['output']>;
+  /** Net change to the wallet, sats */
+  tokens: Scalars['Float']['output'];
+  vsize?: Maybe<Scalars['Int']['output']>;
 };
 
 export type PendingChannel = {
@@ -1243,11 +1374,16 @@ export type Query = {
   getNode: Node;
   getNodeBalances: Balances;
   getNodeInfo: NodeInfo;
+  /** This node's own offers */
+  getOwnOffers: Array<OwnBolt12Offer>;
   getPayment: PaymentType;
   getPayments: GetPaymentsType;
   getPeers: Array<Peer>;
+  getPendingChainTransactions: Array<PendingChainTransaction>;
   getPendingChannels: Array<PendingChannel>;
+  getSpliceHistory: Array<SpliceHistoryChannel>;
   getSpliceStatus: SpliceStatus;
+  getTelegramAlerts: TelegramAlertsConfig;
   getTradeQuote: TradeQuoteResult;
   getTwofaSecret: TwofaResult;
   getUtxos: Array<Utxo>;
@@ -1441,6 +1577,45 @@ export type SpliceEstimate = {
   refusal_code?: Maybe<Scalars['String']['output']>;
   sat_per_vbyte: Scalars['Float']['output'];
   vbytes: Scalars['Float']['output'];
+};
+
+export type SpliceHistoryChannel = {
+  __typename?: 'SpliceHistoryChannel';
+  capacity: Scalars['Float']['output'];
+  /** Original short channel id */
+  channel_id: Scalars['String']['output'];
+  channel_point: Scalars['String']['output'];
+  closing_txid?: Maybe<Scalars['String']['output']>;
+  is_open: Scalars['Boolean']['output'];
+  original_capacity?: Maybe<Scalars['Float']['output']>;
+  original_channel_point: Scalars['String']['output'];
+  partner_public_key: Scalars['String']['output'];
+  peer_alias?: Maybe<Scalars['String']['output']>;
+  splices: Array<SpliceHistoryEntry>;
+};
+
+export type SpliceHistoryEntry = {
+  __typename?: 'SpliceHistoryEntry';
+  /** Change of capacity, sats */
+  amount?: Maybe<Scalars['Float']['output']>;
+  /** The funding output was guessed by script type */
+  approximate: Scalars['Boolean']['output'];
+  block_height?: Maybe<Scalars['Int']['output']>;
+  capacity_after?: Maybe<Scalars['Float']['output']>;
+  capacity_before?: Maybe<Scalars['Float']['output']>;
+  confirmed: Scalars['Boolean']['output'];
+  /** in, out or unknown */
+  direction: Scalars['String']['output'];
+  /** Whole-transaction fee, sats */
+  fee?: Maybe<Scalars['Float']['output']>;
+  /** local, remote, both or unknown */
+  initiator?: Maybe<Scalars['String']['output']>;
+  /** The wallet labelled it as its own splice */
+  labeled: Scalars['Boolean']['output'];
+  /** Block time, ISO 8601 */
+  time?: Maybe<Scalars['String']['output']>;
+  txid: Scalars['String']['output'];
+  vsize?: Maybe<Scalars['Int']['output']>;
 };
 
 export type SpliceInput = {
@@ -1812,6 +1987,51 @@ export type TeamMutationsDelete_NodeArgs = {
 
 export type TeamMutationsEdit_NodeArgs = {
   input: EditNodeInput;
+};
+
+export type TelegramAlertEvents = {
+  __typename?: 'TelegramAlertEvents';
+  chain_in: Scalars['Boolean']['output'];
+  chain_out: Scalars['Boolean']['output'];
+  channel_close: Scalars['Boolean']['output'];
+  channel_open: Scalars['Boolean']['output'];
+  forwards: Scalars['Boolean']['output'];
+  invoices: Scalars['Boolean']['output'];
+  payments: Scalars['Boolean']['output'];
+  splices: Scalars['Boolean']['output'];
+};
+
+export type TelegramAlertEventsInput = {
+  chain_in: Scalars['Boolean']['input'];
+  chain_out: Scalars['Boolean']['input'];
+  channel_close: Scalars['Boolean']['input'];
+  channel_open: Scalars['Boolean']['input'];
+  forwards: Scalars['Boolean']['input'];
+  invoices: Scalars['Boolean']['input'];
+  payments: Scalars['Boolean']['input'];
+  splices: Scalars['Boolean']['input'];
+};
+
+export type TelegramAlertsConfig = {
+  __typename?: 'TelegramAlertsConfig';
+  /** A database is available to keep the settings */
+  available: Scalars['Boolean']['output'];
+  chat_id?: Maybe<Scalars['String']['output']>;
+  configured: Scalars['Boolean']['output'];
+  enabled: Scalars['Boolean']['output'];
+  events: TelegramAlertEvents;
+  language: Scalars['String']['output'];
+  /** Last characters of the bot token */
+  token_hint?: Maybe<Scalars['String']['output']>;
+};
+
+export type TelegramAlertsInput = {
+  /** Empty keeps the saved token */
+  bot_token?: InputMaybe<Scalars['String']['input']>;
+  chat_id: Scalars['String']['input'];
+  enabled: Scalars['Boolean']['input'];
+  events: TelegramAlertEventsInput;
+  language: Scalars['String']['input'];
 };
 
 export type TradeInvoice = {

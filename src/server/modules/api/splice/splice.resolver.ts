@@ -4,6 +4,7 @@ import { UserId } from '../../security/security.types';
 import { SpliceService } from './splice.service';
 import {
   SpliceEstimate,
+  SpliceHistoryChannel,
   SpliceInput,
   SpliceResult,
   SpliceStatus,
@@ -18,6 +19,13 @@ export class SpliceResolver {
   @Query(() => SpliceStatus)
   async getSpliceStatus(@CurrentUser() { id }: UserId): Promise<SpliceStatus> {
     return this.spliceService.getStatus(id);
+  }
+
+  @Query(() => [SpliceHistoryChannel])
+  async getSpliceHistory(
+    @CurrentUser() { id }: UserId
+  ): Promise<SpliceHistoryChannel[]> {
+    return this.spliceService.history(id);
   }
 
   @Query(() => SpliceEstimate)

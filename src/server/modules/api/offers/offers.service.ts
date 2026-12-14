@@ -8,6 +8,8 @@ import { NodeService } from '../../node/node.service';
 import { DRIZZLE, DrizzleProvider } from '../../database/drizzle.provider';
 import { offersDescriptor } from './offers.descriptor';
 import {
+  buildCreateOffer,
+  mapOwnOffer,
   isBolt12Offer,
   mapDecodedBolt12,
   mapDecodedInvoice,
@@ -310,5 +312,38 @@ export class OffersService {
       .where(eq(table.node_public_key, node_public_key))
       .orderBy(desc(table.paid_at));
     return rows.map((r: { payment_hash: string }) => r.payment_hash);
+  }
+
+  async listOwn(accountId: string) {
+    const res = await this.call<any>(
+      accountId,
+      'ListOffers',
+      { active_only: false },
+      DECODE_DEADLINE_MS
+    );
+    return (res?.offers || [])
+      .map((o: any) => mapOwnOffer(o))
+      .sort((a: any, b: any) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async create(accountId: string, input: any) {
+    const res = await this.call<any>(
+      accountId,
+      'CreateOffer',
+      buildCreateOffer(input),
+      DECODE_DEADLINE_MS
+    );
+    return { offer: mapOwnOffer(res?.offer), created: !!res?.created };
+  }
+
+  async setActive(accountId: string, offerId: string, active: boolean) {
+    if (!/^[0-9a-f]{64}$/i.test(offerId)) throw new Error('Invalid offer id');
+    await this.call<any>(
+      accountId,
+      active ? 'EnableOffer' : 'DisableOffer',
+      { offer_id: Buffer.from(offerId, 'hex') },
+      DECODE_DEADLINE_MS
+    );
+    return true;
   }
 }

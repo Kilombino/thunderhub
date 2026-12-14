@@ -5,6 +5,17 @@ import * as grpc from '@grpc/grpc-js';
 import { fromJSON } from '@grpc/proto-loader';
 import { toWithError } from 'src/server/utils/async';
 import { NodeService } from '../../node/node.service';
+import { MempoolService, MempoolTx } from '../../mempool/mempool.service';
+import { getChainTransactions } from 'lightning';
+import { chanIdToScid } from './splice.helpers';
+import {
+  entryFor,
+  fundingOutput,
+  HistoryEntry,
+  Outpoint,
+  parseOutpoint,
+  parseSpliceLabel,
+} from './spliceHistory.helpers';
 import { spliceDescriptor } from './splice.descriptor';
 import {
   buildSpliceRequest,
@@ -17,6 +28,7 @@ import {
 } from './splice.helpers';
 import {
   SpliceEstimate,
+  SpliceHistoryChannel,
   SpliceInput,
   SpliceResult,
   SpliceStatus,
@@ -75,8 +87,12 @@ const asError = (err: grpc.ServiceError): Error => {
 export class SpliceService {
   private clients = new WeakMap<object, SpliceClient>();
 
+  private txCache = new Map<string, MempoolTx>();
+  private spendCache = new Map<string, string>();
+
   constructor(
     private nodeService: NodeService,
+    private mempoolService: MempoolService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -246,5 +262,223 @@ export class SpliceService {
         }
       });
     });
+  }
+
+  private async tx(txid: string): Promise<MempoolTx | null> {
+    const hit = this.txCache.get(txid);
+    if (hit) return hit;
+    const [tx] = await toWithError(
+      this.mempoolService.getTransactionJson(txid)
+    );
+    if (tx && tx.status?.confirmed) this.txCache.set(txid, tx);
+    return tx || null;
+  }
+
+  /** The transaction spending an output, if any. */
+  private async spender(point: Outpoint): Promise<string | null> {
+    const key = `${point.txid}:${point.vout}`;
+    const hit = this.spendCache.get(key);
+    if (hit) return hit;
+    const [spend] = await toWithError(
+      this.mempoolService.getOutspend(point.txid, point.vout)
+    );
+    if (!spend?.spent || !spend.txid) return null;
+    const by = await this.tx(spend.txid);
+    if (by?.status?.confirmed) this.spendCache.set(key, spend.txid);
+    return spend.txid;
+  }
+
+  /**
+   * Every splice of every channel that has had one, open or closed, walked
+   * on chain from its first funding output (see spliceHistory.helpers).
+   */
+  async history(accountId: string): Promise<SpliceHistoryChannel[]> {
+    const lnd = this.nodeService.getAuthenticatedLnd(accountId);
+    const [{ channels: open }, [closedRes], [chainRes]] = await Promise.all([
+      this.getStatus(accountId),
+      toWithError(
+        this.call<{ channels?: any[] }>(accountId, 'ClosedChannels', {})
+      ),
+      toWithError(getChainTransactions({ lnd }) as Promise<any>),
+    ]);
+
+    // Splices the wallet took part in, by original short channel id.
+    const labeled = new Map<string, Map<string, 'in' | 'out' | null>>();
+    for (const t of (chainRes as any)?.transactions || []) {
+      const label = parseSpliceLabel(t.description);
+      if (!label) continue;
+      const scid = chanIdToScid(label.chanId);
+      if (!labeled.has(scid)) labeled.set(scid, new Map());
+      labeled.get(scid)?.set(t.id, label.direction);
+    }
+
+    type Item = {
+      channel_id: string;
+      original: string;
+      current: string;
+      partner_public_key: string;
+      peer_alias?: string;
+      is_open: boolean;
+      closing_txid?: string;
+      capacity: number;
+      pending?: {
+        txid: string | null;
+        new_channel_point: string | null;
+        initiator: string;
+      };
+      last?: { txid: string | null; initiator: string };
+    };
+    const items: Item[] = [];
+    for (const c of open) {
+      if (
+        c.original_channel_point === c.channel_point &&
+        !c.pending_splice &&
+        !labeled.has(c.original_id)
+      ) {
+        continue;
+      }
+      items.push({
+        channel_id: c.original_id,
+        original: c.original_channel_point,
+        current: c.channel_point,
+        partner_public_key: c.partner_public_key,
+        peer_alias: c.peer_alias || undefined,
+        is_open: true,
+        capacity: c.capacity,
+        pending: c.pending_splice
+          ? {
+              txid: c.pending_splice.txid,
+              new_channel_point: c.pending_splice.new_channel_point,
+              initiator: c.pending_splice.initiator,
+            }
+          : undefined,
+        last: c.last_splice
+          ? { txid: c.last_splice.txid, initiator: c.last_splice.initiator }
+          : undefined,
+      });
+    }
+    for (const c of (closedRes as any)?.channels || []) {
+      const original = c.original_channel_point || '';
+      if (!original || original === c.channel_point) continue;
+      items.push({
+        channel_id: chanIdToScid(String(c.chan_id || '')),
+        original,
+        current: c.channel_point,
+        partner_public_key: c.remote_pubkey,
+        is_open: false,
+        closing_txid: c.closing_tx_hash || undefined,
+        capacity: Number(c.capacity || 0),
+      });
+    }
+
+    const result: SpliceHistoryChannel[] = [];
+    for (const item of items) {
+      const mine = labeled.get(item.channel_id) || new Map();
+      const known = [
+        parseOutpoint(item.is_open ? item.current : null),
+        parseOutpoint(item.pending?.new_channel_point),
+      ].filter(Boolean) as Outpoint[];
+      const current = parseOutpoint(item.current);
+      const ends = new Set(
+        [
+          ...mine.keys(),
+          current?.txid,
+          item.pending?.txid,
+          item.closing_txid,
+        ].filter(Boolean) as string[]
+      );
+
+      const splices: HistoryEntry[] = [];
+      let point = parseOutpoint(item.original);
+      const first = point ? await this.tx(point.txid) : null;
+      let prev = first && point ? first.vout[point.vout] : undefined;
+      const original_capacity = prev?.value;
+
+      for (let i = 0; point && prev && i < 100; i++) {
+        if (
+          item.is_open &&
+          current &&
+          point.txid === current.txid &&
+          point.vout === current.vout &&
+          !item.pending
+        ) {
+          break;
+        }
+        const by = await this.spender(point);
+        if (!by || by === item.closing_txid) break;
+        const tx = await this.tx(by);
+        if (!tx) break;
+
+        let out = fundingOutput(
+          tx,
+          prev.scriptpubkey_type,
+          known,
+          () => undefined,
+          new Set()
+        );
+        if (out?.approximate) {
+          // Look for the output the next splice or the close spends.
+          for (let vout = 0; vout < tx.vout.length; vout++) {
+            if (tx.vout[vout].scriptpubkey_type !== prev.scriptpubkey_type)
+              continue;
+            const next = await this.spender({ txid: tx.txid, vout });
+            if (next && ends.has(next)) {
+              out = { vout, approximate: false };
+              break;
+            }
+          }
+        }
+        const next = out ? tx.vout[out.vout] : undefined;
+        const initiator =
+          item.pending?.txid === tx.txid
+            ? item.pending.initiator
+            : item.last?.txid === tx.txid
+              ? item.last.initiator
+              : mine.has(tx.txid)
+                ? 'local'
+                : null;
+        splices.push(
+          entryFor({
+            tx,
+            before: prev.value,
+            after: next?.value ?? null,
+            labelDirection: mine.get(tx.txid) ?? null,
+            initiator,
+            approximate: !!out?.approximate,
+          })
+        );
+        if (!out || !next) break;
+        point = { txid: tx.txid, vout: out.vout };
+        prev = next;
+      }
+
+      if (!splices.length) continue;
+      result.push({
+        channel_id: item.channel_id,
+        original_channel_point: item.original,
+        channel_point: item.current,
+        partner_public_key: item.partner_public_key,
+        peer_alias: item.peer_alias,
+        is_open: item.is_open,
+        closing_txid: item.closing_txid,
+        capacity: item.capacity,
+        original_capacity,
+        splices: splices.map(s => ({
+          ...s,
+          time: s.time ?? undefined,
+          block_height: s.block_height ?? undefined,
+          capacity_before: s.capacity_before ?? undefined,
+          capacity_after: s.capacity_after ?? undefined,
+          amount: s.amount ?? undefined,
+          fee: s.fee ?? undefined,
+          vsize: s.vsize ?? undefined,
+          initiator: s.initiator ?? undefined,
+        })),
+      });
+    }
+
+    const last = (c: SpliceHistoryChannel) =>
+      c.splices[c.splices.length - 1]?.block_height ?? Number.MAX_SAFE_INTEGER;
+    return result.sort((a, b) => last(b) - last(a));
   }
 }

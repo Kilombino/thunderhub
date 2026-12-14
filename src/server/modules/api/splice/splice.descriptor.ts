@@ -21,6 +21,10 @@ export const spliceDescriptor = {
               requestType: 'ListChannelsRequest',
               responseType: 'ListChannelsResponse',
             },
+            ClosedChannels: {
+              requestType: 'ClosedChannelsRequest',
+              responseType: 'ClosedChannelsResponse',
+            },
             EstimateSplice: {
               requestType: 'EstimateSpliceRequest',
               responseType: 'EstimateSpliceResponse',
@@ -38,6 +42,24 @@ export const spliceDescriptor = {
             INITIATOR_LOCAL: 1,
             INITIATOR_REMOTE: 2,
             INITIATOR_BOTH: 3,
+          },
+        },
+        // Only the fields the splice history reads (it needs field 1002).
+        ClosedChannelsRequest: { fields: {} },
+        ChannelCloseSummary: {
+          fields: {
+            channel_point: { type: 'string', id: 1 },
+            chan_id: { type: 'uint64', id: 2 },
+            closing_tx_hash: { type: 'string', id: 4 },
+            remote_pubkey: { type: 'string', id: 5 },
+            capacity: { type: 'int64', id: 6 },
+            close_height: { type: 'uint32', id: 7 },
+            original_channel_point: { type: 'string', id: 1002 },
+          },
+        },
+        ClosedChannelsResponse: {
+          fields: {
+            channels: { rule: 'repeated', type: 'ChannelCloseSummary', id: 1 },
           },
         },
         SpliceDirection: {

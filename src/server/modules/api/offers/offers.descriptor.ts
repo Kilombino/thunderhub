@@ -1,6 +1,6 @@
 /**
  * protobufjs JSON descriptor of lnrpc/offersrpc/offers.proto from the XBT LND
- * fork (tag v0.21.3-beta-blake2b.16). The lightning package bundles no proto
+ * fork (tag v0.21.8-beta-blake2b.24.9). The lightning package bundles no proto
  * for the offersrpc sub-server, so ThunderHub loads this one itself.
  *
  * Regenerate with protobufjs, keeping the snake_case field names:
@@ -60,6 +60,7 @@ export const offersDescriptor = {
             with_paths: { type: 'bool', id: 7 },
             no_paths: { type: 'bool', id: 8 },
             quantity_any: { type: 'bool', id: 9 },
+            no_issuer_id: { type: 'bool', id: 10 },
           },
         },
         Offer: {
@@ -79,6 +80,11 @@ export const offersDescriptor = {
             issuer: { type: 'string', id: 13 },
             quantity_max: { type: 'uint64', id: 14 },
             quantity_any: { type: 'bool', id: 15 },
+            path_introduction_nodes: {
+              rule: 'repeated',
+              type: 'bytes',
+              id: 16,
+            },
           },
         },
         CreateOfferResponse: {
