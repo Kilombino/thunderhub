@@ -219,12 +219,6 @@ export const ChannelTable = ({
     channel: string;
     action: string;
     channelPoint?: string;
-    facts?: {
-      local_balance: number;
-      commit_fee: number;
-      we_opened: boolean;
-      capacity: number;
-    };
   } | null>();
 
   const { data, loading, error } = useGetChannelsQuery({
@@ -428,13 +422,6 @@ export const ChannelTable = ({
                 channel: c.id,
                 action: 'close',
                 name: c.partner_node_info.node?.alias || t('channels.unknown'),
-                channelPoint: `${c.transaction_id}:${c.transaction_vout}`,
-                facts: {
-                  local_balance: Number(c.local_balance || 0),
-                  commit_fee: Number(c.commit_transaction_fee || 0),
-                  we_opened: !c.is_partner_initiated,
-                  capacity: Number(c.capacity || 0),
-                },
               })
             }
           >
@@ -984,8 +971,6 @@ export const ChannelTable = ({
           <CloseChannel
             channelId={channel.channel}
             channelName={channel.name}
-            channelPoint={channel.channelPoint}
-            facts={channel.facts}
             callback={() => setChannel(null)}
           />
         );

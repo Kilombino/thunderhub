@@ -140,29 +140,4 @@ export const channels: PartialMessages['channels'] = {
     started: 'Cierre cooperativo iniciado',
     forceStarted: 'Cierre forzado iniciado',
   },
-  closeSplice: {
-    nothingBack: 'No vuelve nada: tu lado de este canal está vacío.',
-    option: 'Cerrar y meter en otro canal (splice-in)',
-    optionHelp:
-      'Cierre cooperativo a la cartera; cuando tenga 1 confirmación, esa moneda exacta entra en el canal que elijas.',
-    returns: 'Vuelve de este cierre',
-    weOpened:
-      'Lo abriste tú, así que pagas el cierre: {local} de saldo, ≈ {fee} de comisión.',
-    theyOpened:
-      'Lo abrió el otro nodo y paga él el cierre: vuelve todo tu saldo.',
-    target: 'Canal que lo recibe',
-    choose: 'Elige un canal…',
-    localRemote: 'tuyo {local} / suyo {remote}',
-    spliceRate: 'Comisión del splice (sat/vB)',
-    spliceRateAuto: 'Vacío: objetivo de 6 bloques',
-    capacity: 'Capacidad',
-    yourBalance: 'Tu saldo',
-    spliceFee: 'Comisión del splice',
-    noEstimate: 'Sin estimación ahora (se calcula cuando confirme el cierre)',
-    how: 'LND solo hace splice con monedas confirmadas, así que el splice espera a que el cierre confirme. Solo se gasta la salida del cierre, nunca otras monedas. Puedes cancelarlo en Splicings hasta que empiece el splice.',
-    button: 'Cerrar y programar el splice-in',
-    confirm: 'Confirmar',
-    started:
-      'Cierre enviado: el splice-in queda programado (míralo en Splicings)',
-  },
 };

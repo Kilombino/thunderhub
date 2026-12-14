@@ -36,24 +36,4 @@ export const splicings: PartialMessages['splicings'] = {
     both: 'Los dos',
     unknown: '—',
   },
-  jobs: {
-    title: 'Programados (cierre → splice-in)',
-    line: 'Cierre con {from} → al canal con {to}',
-    close: 'cierre',
-    splice: 'splice',
-    cancel: 'Cancelar',
-    cancelConfirm:
-      '¿Cancelar el splice-in programado? El cierre sigue; las monedas se quedan en la cartera.',
-    cancelled: 'Splice-in cancelado',
-    status: {
-      closing: 'cerrando',
-      ready: 'listo',
-      waiting_target: 'esperando al canal',
-      splicing: 'haciendo splice',
-      spliced: 'splice enviado',
-      done: 'hecho',
-      failed: 'falló',
-      cancelled: 'cancelado',
-    },
-  },
 };

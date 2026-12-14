@@ -28,7 +28,6 @@ import { OffersModule } from './offers/offers.module';
 import { SpliceModule } from './splice/splice.module';
 import { FeeBumpModule } from './feeBump/feeBump.module';
 import { TelegramAlertsModule } from './telegramAlerts/telegramAlerts.module';
-import { CloseSpliceModule } from './closeSplice/closeSplice.module';
 
 @Module({
   imports: [
@@ -61,7 +60,6 @@ import { CloseSpliceModule } from './closeSplice/closeSplice.module';
     SpliceModule,
     FeeBumpModule,
     TelegramAlertsModule,
-    CloseSpliceModule,
   ],
 })
 export class ApiModule {}

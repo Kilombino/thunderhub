@@ -156,25 +156,6 @@ export class TelegramAlertsService {
     }
   }
 
-  /**
-   * A message of ThunderHub's own (not an LND event), under the splices
-   * toggle: close-and-splice jobs tell each step this way.
-   */
-  async notify(
-    pubkey: string,
-    text: (lang: AlertLanguage) => string,
-    kind: 'splices' | 'channel_close' = 'splices'
-  ) {
-    try {
-      const row = await this.row(pubkey);
-      if (!row || row.enabled !== '1') return;
-      if (!parseEvents(row.events)[kind]) return;
-      await this.send(row, text(row.language === 'en' ? 'en' : 'es'));
-    } catch (error: any) {
-      this.logger.warn('Telegram alert not sent', { error: error?.message });
-    }
-  }
-
   private alias(pubkey: string) {
     return this.aliases.get(pubkey) || pubkey.slice(0, 16);
   }

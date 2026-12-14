@@ -137,28 +137,4 @@ export const channels = {
     started: 'Cooperative close started',
     forceStarted: 'Force close started',
   },
-  closeSplice: {
-    nothingBack: 'Nothing comes back: your side of this channel is empty.',
-    option: 'Close and put it into another channel (splice-in)',
-    optionHelp:
-      'Cooperative close to the wallet; when it has 1 confirmation, exactly that coin goes into the channel you choose.',
-    returns: 'Comes back from this close',
-    weOpened:
-      'You opened it, so you pay the close: {local} of balance, ≈ {fee} of fee.',
-    theyOpened:
-      'The peer opened it and pays the close fee: all your balance comes back.',
-    target: 'Channel that takes it',
-    choose: 'Choose a channel…',
-    localRemote: 'yours {local} / theirs {remote}',
-    spliceRate: 'Splice fee (sat/vB)',
-    spliceRateAuto: 'Empty: 6-block target',
-    capacity: 'Capacity',
-    yourBalance: 'Your balance',
-    spliceFee: 'Splice fee',
-    noEstimate: 'No estimate now (it is done when the close confirms)',
-    how: 'LND only splices confirmed coins, so the splice waits for the close to confirm. Only the close output is spent, never other coins. You can cancel it in Splicings until the splice starts.',
-    button: 'Close and schedule the splice-in',
-    confirm: 'Confirm',
-    started: 'Close sent: the splice-in is scheduled (see Splicings)',
-  },
 };

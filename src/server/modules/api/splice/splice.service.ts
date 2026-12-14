@@ -171,10 +171,9 @@ export class SpliceService {
 
   async estimate(
     accountId: string,
-    input: SpliceInput,
-    outpoints: string[] = []
+    input: SpliceInput
   ): Promise<SpliceEstimate> {
-    const request = buildSpliceRequest(input, false, outpoints);
+    const request = buildSpliceRequest(input);
     const res = await this.call<any>(accountId, 'EstimateSplice', request);
     return mapSpliceEstimate(res);
   }
@@ -186,12 +185,8 @@ export class SpliceService {
    * LND cancels a splice whose stream closes before it is signed, and once
    * signed the remaining updates are only logged.
    */
-  async splice(
-    accountId: string,
-    input: SpliceInput,
-    outpoints: string[] = []
-  ): Promise<SpliceResult> {
-    const request = buildSpliceRequest(input, true, outpoints);
+  async splice(accountId: string, input: SpliceInput): Promise<SpliceResult> {
+    const request = buildSpliceRequest(input, true);
     const client = this.getClient(accountId);
 
     const log = {
@@ -202,7 +197,6 @@ export class SpliceService {
       target_conf: request.target_conf,
       to_own_wallet: !request.addr,
       force_low_fee: request.force_low_fee,
-      outpoints: outpoints.length ? outpoints : undefined,
     };
     this.logger.info('Starting channel splice', log);
 

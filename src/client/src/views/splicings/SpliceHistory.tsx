@@ -26,7 +26,6 @@ import {
 } from '@/graphql/queries/__generated__/getSpliceHistory.generated';
 import { getErrorContent } from '@/utils/error';
 import { getLocale, useTranslation } from '@/i18n';
-import { CloseSpliceJobs } from './CloseSpliceJobs';
 
 type Channel = GetSpliceHistoryQuery['getSpliceHistory'][number];
 
@@ -248,8 +247,6 @@ export const SpliceHistory = () => {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">{t('splicings.intro')}</p>
-
-      <CloseSpliceJobs />
 
       {loading && !data ? (
         <div className="flex justify-center py-8">

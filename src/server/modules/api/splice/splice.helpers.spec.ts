@@ -308,28 +308,3 @@ describe('splice helpers', () => {
     });
   });
 });
-
-describe('splice coin control', () => {
-  const { buildSpliceRequest: build } = jest.requireActual('./splice.helpers');
-  const point = `${'ab'.repeat(32)}:1`;
-
-  it('passes the chosen outpoints for a splice-in', () => {
-    const req = build(
-      { channel_point: point, direction: 'in', use_max: true },
-      true,
-      [`${'cd'.repeat(32)}:0`]
-    );
-    expect(req.outpoints).toEqual([
-      { txid_str: 'cd'.repeat(32), output_index: 0 },
-    ]);
-    expect(req.use_max).toBe(true);
-  });
-
-  it('refuses outpoints for a splice-out', () => {
-    expect(() =>
-      build({ channel_point: point, direction: 'out', amount: 5 }, true, [
-        `${'cd'.repeat(32)}:0`,
-      ])
-    ).toThrow(/splice-in/);
-  });
-});
