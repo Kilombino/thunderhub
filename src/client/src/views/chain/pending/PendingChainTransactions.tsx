@@ -19,6 +19,7 @@ import {
 import { getLocale, useTranslation } from '@/i18n';
 import { FeeBumpDialog } from './FeeBumpDialog';
 import { SpliceCell, splicePeer } from '../spliceText';
+import { LinkBadge, linkedRowsClass, usePendingNumbers } from '../ChainLinks';
 
 type PendingTx =
   GetPendingChainTransactionsQuery['getPendingChainTransactions'][number];
@@ -35,6 +36,7 @@ export const PendingChainTransactions = () => {
   });
 
   const list = data?.getPendingChainTransactions || [];
+  const { utxoRows } = usePendingNumbers();
   if (error || !list.length) return null;
 
   return (
@@ -45,10 +47,11 @@ export const PendingChainTransactions = () => {
         <Badge variant="secondary">{list.length}</Badge>
       </h3>
       <Card>
-        <CardContent className="overflow-x-auto">
+        <CardContent className={`overflow-x-auto ${linkedRowsClass}`}>
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead />
                 <TableHead>{t('chain.pending.kind')}</TableHead>
                 <TableHead>{t('chain.transactions.columns.date')}</TableHead>
                 <TableHead className="text-right">
@@ -65,10 +68,29 @@ export const PendingChainTransactions = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {list.map(tx => (
+              {list.map((tx, i) => (
                 <TableRow key={tx.id}>
+                  <TableCell className="w-8">
+                    <LinkBadge
+                      txid={tx.id}
+                      n={i + 1}
+                      tip={
+                        utxoRows.get(tx.id)?.length
+                          ? t('chain.links.createsUtxos', {
+                              rows: (utxoRows.get(tx.id) || [])
+                                .map(r => `#${r}`)
+                                .join(', '),
+                            })
+                          : t('chain.links.noUtxos')
+                      }
+                    />
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
-                    {t(`chain.pending.kinds.${tx.kind}` as any) || tx.kind}
+                    {tx.kind === 'cpfp'
+                      ? t('chain.pending.cpfpOf', {
+                          parent: `${(tx.label || '').slice(5, 11)}…`,
+                        })
+                      : t(`chain.pending.kinds.${tx.kind}` as any)}
                     {tx.splice ? (
                       <span className="text-muted-foreground">
                         {' '}

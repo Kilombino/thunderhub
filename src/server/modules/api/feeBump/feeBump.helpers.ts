@@ -24,6 +24,7 @@ export type TxKind =
   | 'channel_close'
   | 'splice'
   | 'sweep'
+  | 'cpfp'
   | 'other';
 
 /** What an unconfirmed transaction is, from LND's label. */
@@ -36,6 +37,8 @@ export const kindFromLabel = (
   if (/:closechannel/.test(l)) return 'channel_close';
   if (/^splice:/.test(l)) return 'splice';
   if (/sweep/i.test(l)) return 'sweep';
+  // A child ThunderHub made to speed up another transaction (cpfp:<parent>).
+  if (/^cpfp:/.test(l)) return 'cpfp';
   return isOutgoing ? 'send' : 'receive';
 };
 
@@ -69,7 +72,7 @@ export const rbfRefusal = ({
   if (kind === 'channel_open' || kind === 'channel_close') return 'channel_tx';
   if (kind === 'splice') return 'channel_tx';
   if (kind === 'sweep') return 'sweep';
-  if (kind !== 'send') return 'not_ours';
+  if (kind !== 'send' && kind !== 'cpfp') return 'not_ours';
   if (!inputsAllLocal) return 'foreign_inputs';
   if (!hasChange) return 'no_change';
   return null;

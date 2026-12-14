@@ -293,6 +293,45 @@ type ChannelsMutations {
   upsert_note(channelId: String!, note: String!): ChannelMetadata!
 }
 
+input CloseAndSpliceInput {
+  """Channel to close cooperatively (its id)"""
+  channel_id: String!
+  close_target_confirmations: Int
+
+  """Close fee rate, sat/vB"""
+  close_tokens_per_vbyte: Float
+
+  """Splice fee rate, sat/vB"""
+  splice_sat_per_vbyte: Int
+  splice_target_conf: Int
+
+  """Channel that takes the coins (channel point)"""
+  target_channel_point: String!
+}
+
+type CloseSpliceJob {
+  attempts: Int!
+  close_amount: Float
+  close_channel_id: String!
+  close_output: String
+  close_peer_key: String!
+  close_peer_label: String
+  closing_txid: String
+  created_at: String!
+  detail: String
+  id: String!
+  splice_txid: String
+
+  """
+  closing, ready, waiting_target, splicing, spliced, done, failed or cancelled
+  """
+  status: String!
+  target_channel_point: String!
+  target_peer_key: String!
+  target_peer_label: String
+  updated_at: String!
+}
+
 type ClosedChannel {
   capacity: Float!
   channel_age: Float
@@ -670,9 +709,13 @@ type Mutation {
     fee_rate: Float!
     transaction_id: String!
   ): ChainFeeBump!
+  cancelCloseSplice(id: String!): Boolean!
   cancelCoinControlChannel(pending_channel_id: String!): Boolean!
   cancelFeeBump(id: String!): Boolean!
   claimBoltzTransaction(destination: String!, fee: Float!, id: String!, lockupAddress: String!, preimage: String!, privateKey: String!, redeem: String!): String!
+
+  """Cooperative close, then splice exactly its output into another channel"""
+  closeAndSplice(input: CloseAndSpliceInput!): CloseSpliceJob!
   closeChannel(forceClose: Boolean, id: String!, targetConfirmations: Float, tokensPerVByte: Float): OpenOrCloseChannel!
   confirmCoinControlChannel(pending_channel_id: String!): CoinControlChannelResult!
   confirmFeeBump(dry_run: Boolean = false, id: String!): FeeBumpResult!
@@ -1115,6 +1158,7 @@ type Query {
   getChannel(id: String!): SingleChannel!
   getChannelReport: ChannelReport!
   getChannels(active: Boolean, partner_public_key: String): [Channel!]!
+  getCloseSpliceJobs: [CloseSpliceJob!]!
   getClosedChannels: [ClosedChannel!]!
   getConfigState: ConfigState!
   getForwards(days: Float!): GetForwards!

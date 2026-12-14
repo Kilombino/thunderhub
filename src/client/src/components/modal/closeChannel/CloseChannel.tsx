@@ -11,18 +11,25 @@ import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { getErrorContent } from '../../../utils/error';
 import { t } from '@/i18n';
+import { Switch } from '@/components/ui/switch';
+import { CloseFacts, CloseIntoChannel } from './CloseIntoChannel';
 
 type CloseChannelProps = {
   channelId: string;
   channelName: string;
+  channelPoint?: string;
+  facts?: CloseFacts;
   callback?: () => void;
 };
 
 export const CloseChannel = ({
   channelId,
   channelName,
+  channelPoint,
+  facts,
   callback,
 }: CloseChannelProps) => {
+  const [intoChannel, setIntoChannel] = useState(false);
   const { fetchFees } = useConfigState();
   const { fast, halfHour, hour, minimum, dontShow } = useBitcoinFees();
 
@@ -220,7 +227,40 @@ export const CloseChannel = ({
         </>
       )}
 
-      {isConfirmed ? (
+      {!isForce && facts && (
+        <>
+          <Separator />
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs font-medium">
+                {t('channels.closeSplice.option')}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {t('channels.closeSplice.optionHelp')}
+              </span>
+            </div>
+            <Switch
+              checked={intoChannel}
+              onCheckedChange={v => {
+                setIntoChannel(v);
+                setIsConfirmed(false);
+              }}
+              aria-label={t('channels.closeSplice.option')}
+            />
+          </div>
+        </>
+      )}
+
+      {!isForce && facts && intoChannel ? (
+        <CloseIntoChannel
+          channelId={channelId}
+          channelPoint={channelPoint}
+          facts={facts}
+          closeFeeRate={feeType !== 'target' ? amount : undefined}
+          closeTarget={feeType === 'target' ? amount : undefined}
+          onDone={callback}
+        />
+      ) : isConfirmed ? (
         <div className="mt-1 flex gap-2">
           <Button
             variant="outline"

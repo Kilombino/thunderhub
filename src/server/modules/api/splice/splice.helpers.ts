@@ -222,6 +222,7 @@ export type RpcSpliceRequest = {
   target_conf: number;
   addr: string;
   force_low_fee?: boolean;
+  outpoints?: { txid_str: string; output_index: number }[];
 };
 
 /**
@@ -230,7 +231,9 @@ export type RpcSpliceRequest = {
  */
 export const buildSpliceRequest = (
   input: SpliceInput,
-  withForce = false
+  withForce = false,
+  /** Splice-in coin control: only these wallet outpoints (txid:index). */
+  outpoints: string[] = []
 ): RpcSpliceRequest => {
   const channel_point = parseChannelPoint(input.channel_point);
 
@@ -267,6 +270,16 @@ export const buildSpliceRequest = (
   };
 
   if (withForce) request.force_low_fee = !!input.force_low_fee;
+
+  if (outpoints.length) {
+    if (input.direction !== 'in') {
+      throw new Error('Only a splice-in spends chosen coins');
+    }
+    request.outpoints = outpoints.map(point => {
+      const p = parseChannelPoint(point);
+      return { txid_str: p.funding_txid_str, output_index: p.output_index };
+    });
+  }
 
   return request;
 };

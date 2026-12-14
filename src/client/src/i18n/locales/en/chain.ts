@@ -63,9 +63,11 @@ export const chain = {
       'Fee bump requested: child at {childRate} sat/vB (package ≈ {packageRate} sat/vB).',
   },
   pending: {
+    cpfpOf: 'CPFP of {parent}',
     title: 'Pending transactions',
     kind: 'Type',
     kinds: {
+      cpfp: 'CPFP',
       send: 'Sent',
       receive: 'Received',
       channel_open: 'Channel open',
@@ -131,5 +133,10 @@ export const chain = {
     byBoth: 'started by both',
     toast: 'Splice with {peer}: {amounts} {by}',
     toastPlain: 'Splice transaction seen',
+  },
+  links: {
+    fromPending: 'Comes from pending transaction {n}',
+    createsUtxos: 'Creates the coins {rows} of the list below',
+    noUtxos: 'Leaves no coin in the wallet',
   },
 };

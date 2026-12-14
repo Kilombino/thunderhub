@@ -33,4 +33,24 @@ export const splicings = {
     both: 'Both',
     unknown: '—',
   },
+  jobs: {
+    title: 'Scheduled (close → splice-in)',
+    line: 'Close with {from} → into the channel with {to}',
+    close: 'close',
+    splice: 'splice',
+    cancel: 'Cancel',
+    cancelConfirm:
+      'Cancel the scheduled splice-in? The close goes on; the coins stay in the wallet.',
+    cancelled: 'Splice-in cancelled',
+    status: {
+      closing: 'closing',
+      ready: 'ready',
+      waiting_target: 'waiting for the channel',
+      splicing: 'splicing',
+      spliced: 'splice sent',
+      done: 'done',
+      failed: 'failed',
+      cancelled: 'cancelled',
+    },
+  },
 };

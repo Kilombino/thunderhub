@@ -333,6 +333,40 @@ export type ChannelsMutationsUpsert_NoteArgs = {
   note: Scalars['String']['input'];
 };
 
+export type CloseAndSpliceInput = {
+  /** Channel to close cooperatively (its id) */
+  channel_id: Scalars['String']['input'];
+  close_target_confirmations?: InputMaybe<Scalars['Int']['input']>;
+  /** Close fee rate, sat/vB */
+  close_tokens_per_vbyte?: InputMaybe<Scalars['Float']['input']>;
+  /** Splice fee rate, sat/vB */
+  splice_sat_per_vbyte?: InputMaybe<Scalars['Int']['input']>;
+  splice_target_conf?: InputMaybe<Scalars['Int']['input']>;
+  /** Channel that takes the coins (channel point) */
+  target_channel_point: Scalars['String']['input'];
+};
+
+export type CloseSpliceJob = {
+  __typename?: 'CloseSpliceJob';
+  attempts: Scalars['Int']['output'];
+  close_amount?: Maybe<Scalars['Float']['output']>;
+  close_channel_id: Scalars['String']['output'];
+  close_output?: Maybe<Scalars['String']['output']>;
+  close_peer_key: Scalars['String']['output'];
+  close_peer_label?: Maybe<Scalars['String']['output']>;
+  closing_txid?: Maybe<Scalars['String']['output']>;
+  created_at: Scalars['String']['output'];
+  detail?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  splice_txid?: Maybe<Scalars['String']['output']>;
+  /** closing, ready, waiting_target, splicing, spliced, done, failed or cancelled */
+  status: Scalars['String']['output'];
+  target_channel_point: Scalars['String']['output'];
+  target_peer_key: Scalars['String']['output'];
+  target_peer_label?: Maybe<Scalars['String']['output']>;
+  updated_at: Scalars['String']['output'];
+};
+
 export type ClosedChannel = {
   __typename?: 'ClosedChannel';
   capacity: Scalars['Float']['output'];
@@ -723,9 +757,12 @@ export type Mutation = {
   addPeer: Scalars['Boolean']['output'];
   bakeSuperMacaroon: SuperMacaroon;
   bumpChainTransactionFee: ChainFeeBump;
+  cancelCloseSplice: Scalars['Boolean']['output'];
   cancelCoinControlChannel: Scalars['Boolean']['output'];
   cancelFeeBump: Scalars['Boolean']['output'];
   claimBoltzTransaction: Scalars['String']['output'];
+  /** Cooperative close, then splice exactly its output into another channel */
+  closeAndSplice: CloseSpliceJob;
   closeChannel: OpenOrCloseChannel;
   confirmCoinControlChannel: CoinControlChannelResult;
   confirmFeeBump: FeeBumpResult;
@@ -781,6 +818,10 @@ export type MutationBumpChainTransactionFeeArgs = {
   transaction_id: Scalars['String']['input'];
 };
 
+export type MutationCancelCloseSpliceArgs = {
+  id: Scalars['String']['input'];
+};
+
 export type MutationCancelCoinControlChannelArgs = {
   pending_channel_id: Scalars['String']['input'];
 };
@@ -797,6 +838,10 @@ export type MutationClaimBoltzTransactionArgs = {
   preimage: Scalars['String']['input'];
   privateKey: Scalars['String']['input'];
   redeem: Scalars['String']['input'];
+};
+
+export type MutationCloseAndSpliceArgs = {
+  input: CloseAndSpliceInput;
 };
 
 export type MutationCloseChannelArgs = {
@@ -1364,6 +1409,7 @@ export type Query = {
   getChannel: SingleChannel;
   getChannelReport: ChannelReport;
   getChannels: Array<Channel>;
+  getCloseSpliceJobs: Array<CloseSpliceJob>;
   getClosedChannels: Array<ClosedChannel>;
   getConfigState: ConfigState;
   getForwards: GetForwards;

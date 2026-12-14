@@ -1,0 +1,22 @@
+CREATE TABLE `close_splice_jobs` (
+	`id` text PRIMARY KEY NOT NULL,
+	`node_public_key` text NOT NULL,
+	`account_id` text NOT NULL,
+	`close_channel_id` text NOT NULL,
+	`close_peer_key` text NOT NULL,
+	`close_peer_label` text,
+	`closing_txid` text,
+	`close_output` text,
+	`close_amount` integer,
+	`target_channel_point` text NOT NULL,
+	`target_peer_key` text NOT NULL,
+	`target_peer_label` text,
+	`splice_sat_per_vbyte` integer,
+	`splice_target_conf` integer,
+	`status` text NOT NULL,
+	`detail` text,
+	`splice_txid` text,
+	`attempts` integer DEFAULT 0 NOT NULL,
+	`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+	`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL
+);

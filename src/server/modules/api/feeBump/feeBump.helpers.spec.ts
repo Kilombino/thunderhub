@@ -16,6 +16,7 @@ describe('feeBump helpers', () => {
     );
     expect(kindFromLabel('splice:123:in', false)).toBe('splice');
     expect(kindFromLabel('', true)).toBe('send');
+    expect(kindFromLabel('cpfp:2e6b7af24c6179ea', true)).toBe('cpfp');
     expect(kindFromLabel(undefined, false)).toBe('receive');
   });
 

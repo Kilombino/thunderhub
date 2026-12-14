@@ -65,9 +65,11 @@ export const chain: PartialMessages['chain'] = {
       'Aceleración solicitada: hijo a {childRate} sat/vB (paquete ≈ {packageRate} sat/vB).',
   },
   pending: {
+    cpfpOf: 'CPFP de {parent}',
     title: 'Transacciones pendientes',
     kind: 'Tipo',
     kinds: {
+      cpfp: 'CPFP',
       send: 'Enviada',
       receive: 'Recibida',
       channel_open: 'Apertura de canal',
@@ -133,5 +135,10 @@ export const chain: PartialMessages['chain'] = {
     byBoth: 'lo iniciasteis los dos',
     toast: 'Splice con {peer}: {amounts} {by}',
     toastPlain: 'Se ha visto una transacción de splice',
+  },
+  links: {
+    fromPending: 'Sale de la transacción pendiente {n}',
+    createsUtxos: 'Crea las monedas {rows} de la lista de abajo',
+    noUtxos: 'No deja ninguna moneda en la cartera',
   },
 };

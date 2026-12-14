@@ -50,6 +50,13 @@
       "when": 1797260000000,
       "tag": "0006_telegram_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797270000000,
+      "tag": "0007_close_splice_jobs",
+      "breakpoints": true
     }
   ]
 }

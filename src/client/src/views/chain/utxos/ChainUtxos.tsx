@@ -9,11 +9,13 @@ import { Price } from '../../../components/price/Price';
 import { blockToTime } from '../../../utils/helpers';
 import { Coins } from 'lucide-react';
 import { t } from '@/i18n';
+import { LinkBadge, linkedRowsClass, usePendingNumbers } from '../ChainLinks';
 
 export const ChainUtxos = () => {
   const { loading, data } = useGetUtxosQuery({
     onError: error => toast.error(getErrorContent(error)),
   });
+  const { numbers } = usePendingNumbers();
 
   const tableData = useMemo(() => {
     const channelData = data?.getUtxos || [];
@@ -30,6 +32,21 @@ export const ChainUtxos = () => {
       {
         header: '#',
         accessorKey: 'index',
+        cell: ({ row }: any) => {
+          const n = numbers.get(row.original.transaction_id);
+          return (
+            <div className="flex items-center gap-2">
+              {row.original.index}
+              {n ? (
+                <LinkBadge
+                  txid={row.original.transaction_id}
+                  n={n}
+                  tip={t('chain.links.fromPending', { n })}
+                />
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         id: 'Sats',
@@ -69,7 +86,7 @@ export const ChainUtxos = () => {
         accessorKey: 'address_format',
       },
     ],
-    []
+    [numbers]
   );
 
   if (loading) {
@@ -85,5 +102,9 @@ export const ChainUtxos = () => {
     );
   }
 
-  return <Table columns={columns} data={tableData} withSorting={true} />;
+  return (
+    <div className={linkedRowsClass}>
+      <Table columns={columns} data={tableData} withSorting={true} />
+    </div>
+  );
 };
