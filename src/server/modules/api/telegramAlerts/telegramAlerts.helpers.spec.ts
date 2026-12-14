@@ -8,7 +8,7 @@ import {
 
 describe('telegram alerts', () => {
   it('validates token and chat id', () => {
-    expect(isBotToken('123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw')).toBe(
+    expect(isBotToken(`${'1'.repeat(9)}:${'A'.repeat(35)}`)).toBe(
       true
     );
     expect(isBotToken('nope')).toBe(false);
