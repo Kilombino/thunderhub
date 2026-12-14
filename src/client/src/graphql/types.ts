@@ -1634,11 +1634,18 @@ export type SpliceInput = {
   direction: Scalars['String']['input'];
   /** Accept a fee rate below the node floor (never below relay) */
   force_low_fee?: InputMaybe<Scalars['Boolean']['input']>;
+  /** For in: the only wallet coins the splice may spend (with use_max, all of them, after the fee). Empty: the wallet chooses */
+  outpoints?: InputMaybe<Array<SpliceOutpointInput>>;
   /** Whole sat/vB; empty or 0 to use target_conf */
   sat_per_vbyte?: InputMaybe<Scalars['Float']['input']>;
   /** Default 6 */
   target_conf?: InputMaybe<Scalars['Int']['input']>;
   use_max?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type SpliceOutpointInput = {
+  transaction_id: Scalars['String']['input'];
+  transaction_vout: Scalars['Int']['input'];
 };
 
 export type SpliceResult = {

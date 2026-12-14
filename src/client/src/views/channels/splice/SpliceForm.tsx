@@ -7,12 +7,16 @@ import {
   ArrowUp,
   CheckCircle2,
   Clock,
+  Coins,
   Loader2,
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
+import { shorten } from '@/components/generic/helpers';
+import { useGetUtxosQuery } from '@/graphql/queries/__generated__/getUtxos.generated';
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { getTransactionLink } from '@/components/generic/helpers';
@@ -24,6 +28,7 @@ import { getLocale, t } from '@/i18n';
 import {
   canProceed,
   isKnownRefusal,
+  markedTotal,
   parseSats,
   parseWholeRate,
   reasonCode,
@@ -70,11 +75,53 @@ export const SpliceForm: FC<{
   const [targetText, setTargetText] = useState('6');
   const [rateText, setRateText] = useState('');
   const [forceLowFee, setForceLowFee] = useState(false);
+  // Coin control for a splice-in: only the marked coins are spent.
+  const [marked, setMarked] = useState<Set<string>>(new Set());
+
+  const { data: utxoData, loading: loadingCoins } = useGetUtxosQuery({
+    fetchPolicy: 'network-only',
+    onError: error => toast.error(getErrorContent(error)),
+  });
+
+  const coins = useMemo(
+    () =>
+      [...(utxoData?.getUtxos || [])]
+        .map(utxo => ({
+          ...utxo,
+          key: `${utxo.transaction_id}:${utxo.transaction_vout}`,
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.confirmation_count > 0) -
+              Number(a.confirmation_count > 0) || b.tokens - a.tokens
+        ),
+    [utxoData]
+  );
+
+  const coinIn = direction === 'in' && marked.size > 0;
+  const markedSats = markedTotal(coins, marked);
+
+  const toggleCoin = (key: string) =>
+    setMarked(current => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   // The input the form describes now, or why it is not valid yet.
   const built = useMemo((): { input?: SpliceInput; error?: string } => {
     const amount = useMax ? null : parseSats(amountText);
     if (!useMax && !amount) return { error: t('splice.form.invalidAmount') };
+
+    if (coinIn && amount && amount > markedSats) {
+      return {
+        error: t('splice.form.coinsShort', {
+          total: formatSats(markedSats),
+          amount: formatSats(amount),
+        }),
+      };
+    }
 
     const input: SpliceInput = {
       channel_point: channel.channel_point,
@@ -83,6 +130,16 @@ export const SpliceForm: FC<{
       ...(amount ? { amount } : {}),
       ...(direction === 'out' && address.trim()
         ? { address: address.trim() }
+        : {}),
+      ...(coinIn
+        ? {
+            outpoints: coins
+              .filter(coin => marked.has(coin.key))
+              .map(coin => ({
+                transaction_id: coin.transaction_id,
+                transaction_vout: coin.transaction_vout,
+              })),
+          }
         : {}),
     };
 
@@ -109,6 +166,10 @@ export const SpliceForm: FC<{
     targetText,
     rateText,
     forceLowFee,
+    coinIn,
+    coins,
+    marked,
+    markedSats,
   ]);
 
   const inputKey = built.input ? JSON.stringify(built.input) : '';
@@ -219,7 +280,13 @@ export const SpliceForm: FC<{
     const text =
       direction === 'in'
         ? useMax
-          ? t('splice.confirm.increaseMax', { peer })
+          ? coinIn
+            ? t('splice.confirm.increaseMarked', {
+                peer,
+                count: marked.size,
+                total: formatSats(markedSats),
+              })
+            : t('splice.confirm.increaseMax', { peer })
           : t('splice.confirm.increase', { amount, peer })
         : useMax
           ? t('splice.confirm.reduceMax', { peer, address: destination })
@@ -327,10 +394,90 @@ export const SpliceForm: FC<{
             variant={useMax ? 'default' : 'outline'}
             onClick={() => setUseMax(!useMax)}
           >
-            {t('splice.form.max')}
+            {coinIn ? t('splice.form.maxMarked') : t('splice.form.max')}
           </Button>
         </div>
       </div>
+
+      {direction === 'in' && (
+        <div className="flex flex-col gap-1" data-testid="splice-coins">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium">
+              {t('splice.form.coins')}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {marked.size
+                ? t('splice.form.coinsSelected', {
+                    count: marked.size,
+                    total: formatSats(markedSats),
+                  })
+                : t('splice.form.coinsNone')}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t('splice.form.coinsHelp')}
+          </p>
+          {loadingCoins ? (
+            <div className="flex justify-center py-2">
+              <Loader2 className="animate-spin" size={16} />
+            </div>
+          ) : !coins.length ? (
+            <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+              <Coins size={14} />
+              {t('splice.form.coinsEmpty')}
+            </div>
+          ) : (
+            <div className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded border border-border p-1">
+              {coins.map(coin => {
+                const spendable = coin.confirmation_count > 0;
+                return (
+                  <label
+                    key={coin.key}
+                    className={`flex items-center gap-2 rounded px-2 py-1 text-xs ${
+                      spendable
+                        ? 'cursor-pointer hover:bg-muted/50'
+                        : 'cursor-not-allowed opacity-50'
+                    }`}
+                    title={
+                      spendable ? coin.key : t('splice.form.coinsUnconfirmed')
+                    }
+                  >
+                    <Checkbox
+                      checked={marked.has(coin.key)}
+                      disabled={!spendable}
+                      onCheckedChange={() => toggleCoin(coin.key)}
+                    />
+                    <span className="flex-1 truncate font-mono">
+                      {shorten(coin.transaction_id, 8)}:{coin.transaction_vout}
+                    </span>
+                    <Badge variant="outline">{coin.address_format}</Badge>
+                    <span className="w-16 text-right text-muted-foreground">
+                      {spendable
+                        ? t('splice.form.coinsConfirmations', {
+                            count: coin.confirmation_count,
+                          })
+                        : '0'}
+                    </span>
+                    <span className="w-32 text-right font-mono">
+                      {formatSats(coin.tokens)}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {marked.size > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-end"
+              onClick={() => setMarked(new Set())}
+            >
+              {t('splice.form.coinsClear')}
+            </Button>
+          )}
+        </div>
+      )}
 
       {direction === 'out' && (
         <div className="flex flex-col gap-1">

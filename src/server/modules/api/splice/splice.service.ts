@@ -22,10 +22,12 @@ import {
   buildSpliceRequest,
   isDecisiveUpdate,
   isNodeSpliceEnabled,
+  isSpliceInProgress,
   mapSpliceChannel,
   mapSpliceEstimate,
   mapSpliceUpdate,
   RpcChannel,
+  spliceInProgressMessage,
 } from './splice.helpers';
 import {
   SpliceEstimate,
@@ -189,6 +191,24 @@ export class SpliceService {
     const request = buildSpliceRequest(input, true);
     const client = this.getClient(accountId);
 
+    // One splice at a time on a channel: refuse here, with the details,
+    // while another one hasn't locked yet.
+    const { channels = [] } = await this.call<{ channels?: RpcChannel[] }>(
+      accountId,
+      'ListChannels',
+      {}
+    );
+    const point = input.channel_point.trim().toLowerCase();
+    const current = channels.find(
+      c =>
+        c.channel_point === point ||
+        c.original_channel_point === point ||
+        c.pending_splice?.new_channel_point === point
+    );
+    if (current?.pending_splice && isSpliceInProgress(current.pending_splice)) {
+      throw new Error(spliceInProgressMessage(current.pending_splice));
+    }
+
     const log = {
       channel_point: input.channel_point,
       direction: request.direction,
@@ -197,6 +217,7 @@ export class SpliceService {
       target_conf: request.target_conf,
       to_own_wallet: !request.addr,
       force_low_fee: request.force_low_fee,
+      coins: request.outpoints?.length || 0,
     };
     this.logger.info('Starting channel splice', log);
 

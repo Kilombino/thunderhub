@@ -1,5 +1,9 @@
 import {
+  buildSpliceOutpoints,
   buildSpliceRequest,
+  isSpliceInProgress,
+  MAX_SPLICE_OUTPOINTS,
+  spliceInProgressMessage,
   canSplice,
   chanIdToScid,
   hasSpliceFeature,
@@ -305,6 +309,92 @@ describe('splice helpers', () => {
       expect(isDecisiveUpdate('locked')).toBe(true);
       expect(isDecisiveUpdate('aborted')).toBe(true);
       expect(isDecisiveUpdate(undefined)).toBe(false);
+    });
+  });
+
+  describe('coin control', () => {
+    const TXID2 = 'b'.repeat(64);
+
+    it('passes the chosen coins of a splice-in, max over them', () => {
+      const request = buildSpliceRequest({
+        channel_point: `${TXID}:0`,
+        direction: 'in',
+        use_max: true,
+        outpoints: [
+          { transaction_id: TXID2.toUpperCase(), transaction_vout: 1 },
+          { transaction_id: TXID, transaction_vout: 0 },
+        ],
+      });
+      expect(request.use_max).toBe(true);
+      expect(request.outpoints).toEqual([
+        { txid_str: TXID2, output_index: 1 },
+        { txid_str: TXID, output_index: 0 },
+      ]);
+    });
+
+    it('leaves the choice to the wallet without coins', () => {
+      const request = buildSpliceRequest({
+        channel_point: `${TXID}:0`,
+        direction: 'in',
+        amount: 5000,
+      });
+      expect(request.outpoints).toBeUndefined();
+    });
+
+    it('refuses coins for a splice-out, repeats and bad outpoints', () => {
+      expect(() =>
+        buildSpliceOutpoints('out', [
+          { transaction_id: TXID, transaction_vout: 0 },
+        ])
+      ).toThrow('splice-in');
+      expect(() =>
+        buildSpliceOutpoints('in', [
+          { transaction_id: TXID, transaction_vout: 0 },
+          { transaction_id: TXID.toUpperCase(), transaction_vout: 0 },
+        ])
+      ).toThrow('twice');
+      expect(() =>
+        buildSpliceOutpoints('in', [
+          { transaction_id: 'xyz', transaction_vout: 0 },
+        ])
+      ).toThrow('txid:index');
+      expect(() =>
+        buildSpliceOutpoints('in', [
+          { transaction_id: TXID, transaction_vout: -1 },
+        ])
+      ).toThrow('txid:index');
+      const many = Array.from({ length: MAX_SPLICE_OUTPOINTS + 1 }, (_, i) => ({
+        transaction_id: TXID,
+        transaction_vout: i,
+      }));
+      expect(() => buildSpliceOutpoints('in', many)).toThrow('at most');
+    });
+  });
+
+  describe('splice in progress', () => {
+    it('is in progress until both sides lock, unless dead', () => {
+      expect(isSpliceInProgress(null)).toBe(false);
+      expect(isSpliceInProgress({ we_locked: false, peer_locked: true })).toBe(
+        true
+      );
+      expect(isSpliceInProgress({ we_locked: true, peer_locked: true })).toBe(
+        false
+      );
+      expect(isSpliceInProgress({ dead: true })).toBe(false);
+    });
+
+    it('explains it with the pending code first', () => {
+      const message = spliceInProgressMessage({
+        initiator: 'INITIATOR_REMOTE',
+        local_delta_sat: '0',
+        remote_delta_sat: '79000000',
+        confirmations: 7,
+        lock_depth: 36,
+      });
+      expect(message.startsWith('pending:')).toBe(true);
+      expect(message).toContain('started by the peer');
+      expect(message).toContain('+79000000 sats');
+      expect(message).toContain('7/36 confirmations');
     });
   });
 });

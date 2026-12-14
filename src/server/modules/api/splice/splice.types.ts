@@ -119,6 +119,14 @@ export class SpliceStatus {
 }
 
 @InputType()
+export class SpliceOutpointInput {
+  @Field()
+  transaction_id: string;
+  @Field(() => Int)
+  transaction_vout: number;
+}
+
+@InputType()
 export class SpliceInput {
   @Field({ description: 'Current or original channel point, txid:index' })
   channel_point: string;
@@ -145,6 +153,12 @@ export class SpliceInput {
     description: 'Accept a fee rate below the node floor (never below relay)',
   })
   force_low_fee?: boolean;
+  @Field(() => [SpliceOutpointInput], {
+    nullable: true,
+    description:
+      'For in: the only wallet coins the splice may spend (with use_max, all of them, after the fee). Empty: the wallet chooses',
+  })
+  outpoints?: SpliceOutpointInput[];
 }
 
 @ObjectType()

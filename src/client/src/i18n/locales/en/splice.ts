@@ -126,6 +126,30 @@ export const splice = {
     close: 'Close',
     invalidAmount: 'Enter a whole number of sats or choose max',
     invalidRate: 'The fee rate must be a whole number of sat/vB',
+    coins: 'Coins to spend',
+    coinsHelp:
+      'Mark coins to spend only those. With «All marked» they all go in, minus the fee. None marked: the wallet chooses.',
+    coinsSelected: '{count} marked · {total}',
+    coinsNone: 'None marked: the wallet chooses',
+    coinsEmpty: 'The wallet has no coins.',
+    coinsUnconfirmed: 'unconfirmed (can not be spliced yet)',
+    coinsConfirmations: '{count} conf.',
+    coinsClear: 'Unmark all',
+    maxMarked: 'All marked',
+    coinsShort:
+      'The marked coins ({total}) do not cover {amount} plus the fee.',
+  },
+  inProgress: {
+    title: 'A splice is already in progress on this channel',
+    detail:
+      'Started by {who}: {delta} ({capacity} after it), {confirmations} of {depth} confirmations.',
+    wait: 'Wait until it locks to start another one.',
+    who: {
+      local: 'you',
+      remote: 'the peer',
+      both: 'both',
+      unknown: 'unknown',
+    },
   },
   estimate: {
     title: 'Estimate',
@@ -154,6 +178,8 @@ export const splice = {
     increase: 'Add {amount} sats from the wallet to the channel with {peer}.',
     increaseMax:
       'Add everything the wallet can spend to the channel with {peer}.',
+    increaseMarked:
+      'Add the {count} marked coins ({total}, minus the fee) to the channel with {peer}. No other coin is spent.',
     reduce: 'Take {amount} sats out of the channel with {peer} to {address}.',
     reduceMax:
       'Take out everything your balance allows from the channel with {peer} to {address}.',
@@ -217,5 +243,6 @@ export const splice = {
     unsupported: 'The peer does not support splicing',
     offline: 'The peer is offline: it can not be resized now',
     pending: 'A splice is in progress',
+    pendingConfs: 'Splice in progress ({confirmations}/{depth} confirmations)',
   },
 };

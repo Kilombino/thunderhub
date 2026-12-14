@@ -30,11 +30,16 @@ import { getNodeLink } from '@/components/generic/helpers';
 import { useGetSpliceStatusQuery } from '@/graphql/queries/__generated__/getSpliceStatus.generated';
 import { getErrorContent } from '@/utils/error';
 import { t } from '@/i18n';
-import { countStatuses, SPLICE_CONFIG_LINE } from './splice.helpers';
+import {
+  countStatuses,
+  isSpliceInProgress,
+  SPLICE_CONFIG_LINE,
+} from './splice.helpers';
 import {
   formatSats,
   SpliceChannel,
   SpliceChannelSummary,
+  SpliceInProgress,
   SpliceStatusBadge,
   stateText,
 } from './SpliceInfo';
@@ -142,12 +147,16 @@ const SpliceChannelBody: FC<{
   onClose: () => void;
   initialAmount?: number;
 }> = ({ channel, onClose, initialAmount }) => {
-  const [withForm] = useState(channel.can_splice);
+  // No form while another splice on the channel hasn't locked.
+  const [withForm] = useState(
+    channel.can_splice && !isSpliceInProgress(channel.pending_splice)
+  );
   return (
     <>
       {channel.splice_status === 'disabled' && (
         <NodeSpliceStatus enabled={false} channels={[]} />
       )}
+      {!withForm && <SpliceInProgress pending={channel.pending_splice} />}
       <SpliceChannelSummary channel={channel} />
       {withForm && (
         <SpliceForm

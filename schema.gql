@@ -1317,12 +1317,22 @@ input SpliceInput {
   """Accept a fee rate below the node floor (never below relay)"""
   force_low_fee: Boolean
 
+  """
+  For in: the only wallet coins the splice may spend (with use_max, all of them, after the fee). Empty: the wallet chooses
+  """
+  outpoints: [SpliceOutpointInput!]
+
   """Whole sat/vB; empty or 0 to use target_conf"""
   sat_per_vbyte: Float
 
   """Default 6"""
   target_conf: Int
   use_max: Boolean
+}
+
+input SpliceOutpointInput {
+  transaction_id: String!
+  transaction_vout: Int!
 }
 
 type SpliceResult {

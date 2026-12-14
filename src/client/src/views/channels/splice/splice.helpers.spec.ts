@@ -3,11 +3,14 @@ import {
   canProceed,
   countStatuses,
   isKnownRefusal,
+  isSpliceInProgress,
+  markedTotal,
   parseSats,
   parseWholeRate,
   reasonCode,
   refusalText,
   spliceStateKey,
+  spliceDelta,
   spliceStatusText,
 } from './splice.helpers';
 
@@ -99,5 +102,32 @@ describe('client splice helpers', () => {
     expect(canProceed('fee_below_floor', false)).toBe(false);
     expect(canProceed('fee_below_floor', true)).toBe(true);
     expect(canProceed('peer_offline', true)).toBe(false);
+  });
+
+  it('tells a splice in progress until both sides lock', () => {
+    const base = { dead: false, we_locked: false, peer_locked: false };
+    expect(isSpliceInProgress(null)).toBe(false);
+    expect(isSpliceInProgress(base)).toBe(true);
+    expect(isSpliceInProgress({ ...base, peer_locked: true })).toBe(true);
+    expect(
+      isSpliceInProgress({ ...base, we_locked: true, peer_locked: true })
+    ).toBe(false);
+    expect(isSpliceInProgress({ ...base, dead: true })).toBe(false);
+  });
+
+  it('adds both sides of a pending splice', () => {
+    expect(spliceDelta({ local_delta: 0, remote_delta: 79000000 })).toBe(
+      79000000
+    );
+    expect(spliceDelta({ local_delta: -5000, remote_delta: 0 })).toBe(-5000);
+  });
+
+  it('adds only the marked coins', () => {
+    const coins = [
+      { key: 'a:0', tokens: 100 },
+      { key: 'b:1', tokens: 250 },
+    ];
+    expect(markedTotal(coins, new Set(['b:1']))).toBe(250);
+    expect(markedTotal(coins, new Set())).toBe(0);
   });
 });

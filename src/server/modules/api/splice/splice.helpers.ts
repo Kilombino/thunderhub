@@ -222,6 +222,83 @@ export type RpcSpliceRequest = {
   target_conf: number;
   addr: string;
   force_low_fee?: boolean;
+  outpoints?: { txid_str: string; output_index: number }[];
+};
+
+/** The most coins one splice may spend (lightning-fork's limit). */
+export const MAX_SPLICE_OUTPOINTS = 251;
+
+/**
+ * Checks the coins chosen for a splice-in: txid:index, no repeats, at most
+ * MAX_SPLICE_OUTPOINTS. Only a splice-in spends wallet coins.
+ */
+export const buildSpliceOutpoints = (
+  direction: string,
+  outpoints: { transaction_id: string; transaction_vout: number }[] = []
+): { txid_str: string; output_index: number }[] => {
+  if (!outpoints.length) return [];
+  if (direction !== 'in') {
+    throw new Error('Coins can only be chosen for a splice-in');
+  }
+  if (outpoints.length > MAX_SPLICE_OUTPOINTS) {
+    throw new Error(`A splice can spend at most ${MAX_SPLICE_OUTPOINTS} coins`);
+  }
+  const seen = new Set<string>();
+  return outpoints.map(({ transaction_id, transaction_vout }) => {
+    const txid = (transaction_id || '').trim().toLowerCase();
+    if (
+      !/^[0-9a-f]{64}$/.test(txid) ||
+      !Number.isInteger(transaction_vout) ||
+      transaction_vout < 0 ||
+      transaction_vout > 0xffffffff
+    ) {
+      throw new Error('Expected coins as txid:index');
+    }
+    const key = `${txid}:${transaction_vout}`;
+    if (seen.has(key)) throw new Error(`Coin ${key} chosen twice`);
+    seen.add(key);
+    return { txid_str: txid, output_index: transaction_vout };
+  });
+};
+
+/**
+ * A splice still in progress on a channel: not dead and not yet locked by
+ * both sides. Another splice can't start until it locks.
+ */
+export const isSpliceInProgress = (
+  pending:
+    | { dead?: boolean; we_locked?: boolean; peer_locked?: boolean }
+    | null
+    | undefined
+): boolean =>
+  !!pending && !pending.dead && !(pending.we_locked && pending.peer_locked);
+
+/**
+ * Why a new splice can't start while one is in progress. Starts with the
+ * "pending" status code so the client shows it as that status.
+ */
+export const spliceInProgressMessage = (pending: {
+  initiator?: string;
+  local_delta_sat?: string;
+  remote_delta_sat?: string;
+  confirmations?: number;
+  lock_depth?: number;
+}): string => {
+  const by =
+    pending.initiator === 'INITIATOR_REMOTE'
+      ? 'the peer'
+      : pending.initiator === 'INITIATOR_LOCAL'
+        ? 'this node'
+        : 'unknown';
+  const delta =
+    Number(pending.local_delta_sat || 0) +
+    Number(pending.remote_delta_sat || 0);
+  return (
+    `pending: a splice is already in progress on this channel ` +
+    `(started by ${by}, ${delta >= 0 ? '+' : ''}${delta} sats, ` +
+    `${pending.confirmations || 0}/${pending.lock_depth || 0} confirmations). ` +
+    `Wait until it locks.`
+  );
 };
 
 /**
@@ -267,6 +344,12 @@ export const buildSpliceRequest = (
   };
 
   if (withForce) request.force_low_fee = !!input.force_low_fee;
+
+  const outpoints = buildSpliceOutpoints(
+    input.direction,
+    input.outpoints || []
+  );
+  if (outpoints.length) request.outpoints = outpoints;
 
   return request;
 };

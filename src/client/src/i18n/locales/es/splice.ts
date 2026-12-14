@@ -129,6 +129,30 @@ export const splice: PartialMessages['splice'] = {
     close: 'Cerrar',
     invalidAmount: 'Pon un número entero de sats o elige máx',
     invalidRate: 'La comisión tiene que ser un número entero de sat/vB',
+    coins: 'Monedas a gastar',
+    coinsHelp:
+      'Marca monedas para gastar solo esas. Con «Todo lo marcado» entran todas, menos la comisión. Sin marcar ninguna, elige la cartera.',
+    coinsSelected: '{count} marcadas · {total}',
+    coinsNone: 'Ninguna marcada: elige la cartera',
+    coinsEmpty: 'La cartera no tiene monedas.',
+    coinsUnconfirmed: 'sin confirmar (aún no se puede meter en un splice)',
+    coinsConfirmations: '{count} conf.',
+    coinsClear: 'Desmarcar todas',
+    maxMarked: 'Todo lo marcado',
+    coinsShort:
+      'Las monedas marcadas ({total}) no cubren {amount} más la comisión.',
+  },
+  inProgress: {
+    title: 'Ya hay un splice en curso en este canal',
+    detail:
+      'Lo inició {who}: {delta} ({capacity} después), {confirmations} de {depth} confirmaciones.',
+    wait: 'Espera a que se bloquee para hacer otro.',
+    who: {
+      local: 'tú',
+      remote: 'el otro nodo',
+      both: 'los dos',
+      unknown: 'desconocido',
+    },
   },
   estimate: {
     title: 'Estimación',
@@ -157,6 +181,8 @@ export const splice: PartialMessages['splice'] = {
     increase: 'Meter {amount} sats del monedero en el canal con {peer}.',
     increaseMax:
       'Meter todo lo que el monedero puede gastar en el canal con {peer}.',
+    increaseMarked:
+      'Meter las {count} monedas marcadas ({total}, menos la comisión) en el canal con {peer}. No se gasta ninguna otra.',
     reduce: 'Sacar {amount} sats del canal con {peer} a {address}.',
     reduceMax:
       'Sacar todo lo que permite tu saldo del canal con {peer} a {address}.',
@@ -220,5 +246,6 @@ export const splice: PartialMessages['splice'] = {
     unsupported: 'El otro nodo no admite splicing',
     offline: 'El otro nodo está desconectado: ahora no se puede redimensionar',
     pending: 'Hay un splice en curso',
+    pendingConfs: 'Splice en curso ({confirmations}/{depth} confirmaciones)',
   },
 };

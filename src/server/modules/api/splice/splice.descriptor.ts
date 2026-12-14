@@ -77,6 +77,13 @@ export const spliceDescriptor = {
             output_index: { type: 'uint32', id: 3 },
           },
         },
+        OutPoint: {
+          fields: {
+            txid_bytes: { type: 'bytes', id: 1 },
+            txid_str: { type: 'string', id: 2 },
+            output_index: { type: 'uint32', id: 3 },
+          },
+        },
         ListChannelsRequest: {
           fields: {
             active_only: { type: 'bool', id: 1 },
@@ -157,6 +164,9 @@ export const spliceDescriptor = {
             sat_per_vbyte: { type: 'uint64', id: 5 },
             target_conf: { type: 'int32', id: 6 },
             addr: { type: 'string', id: 7 },
+            // Coin control for SPLICE_IN (lightning-fork, `lncli splice in
+            // --utxo`): only these wallet coins are spent.
+            outpoints: { rule: 'repeated', type: 'OutPoint', id: 8 },
           },
         },
         EstimateSpliceResponse: {
@@ -188,6 +198,7 @@ export const spliceDescriptor = {
             target_conf: { type: 'int32', id: 6 },
             addr: { type: 'string', id: 7 },
             force_low_fee: { type: 'bool', id: 8 },
+            outpoints: { rule: 'repeated', type: 'OutPoint', id: 9 },
           },
         },
         SpliceUpdate: {

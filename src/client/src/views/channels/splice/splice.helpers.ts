@@ -160,3 +160,31 @@ export const canProceed = (
   if (!refusal) return true;
   return reasonCode(refusal) === 'fee_below_floor' && forceLowFee;
 };
+
+/**
+ * A splice still in progress on a channel: not dead and not yet locked by
+ * both sides. Another splice can't start until it locks.
+ */
+export const isSpliceInProgress = (
+  pending:
+    | { dead: boolean; we_locked: boolean; peer_locked: boolean }
+    | null
+    | undefined
+): boolean =>
+  !!pending && !pending.dead && !(pending.we_locked && pending.peer_locked);
+
+/** Sats a pending splice adds (+) or takes (-), counting both sides. */
+export const spliceDelta = (pending: {
+  local_delta: number;
+  remote_delta: number;
+}): number => pending.local_delta + pending.remote_delta;
+
+/** Total of the marked coins, and whether they are all spendable now. */
+export const markedTotal = (
+  coins: { key: string; tokens: number }[],
+  marked: Set<string>
+): number =>
+  coins.reduce(
+    (sum, coin) => (marked.has(coin.key) ? sum + coin.tokens : sum),
+    0
+  );

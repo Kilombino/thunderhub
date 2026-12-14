@@ -6,7 +6,9 @@ import { GetSpliceStatusQuery } from '@/graphql/queries/__generated__/getSpliceS
 import { getLocale, t, TranslationKey } from '@/i18n';
 import {
   isKnownRefusal,
+  isSpliceInProgress,
   refusalText,
+  spliceDelta,
   spliceStateKey,
   spliceStatusText,
 } from './splice.helpers';
@@ -59,6 +61,40 @@ export const SpliceStatusBadge: FC<{ channel: SpliceChannel }> = ({
     >
       {t(key, vars)}
     </Badge>
+  );
+};
+
+/**
+ * Warning shown instead of the form while another splice on the channel
+ * hasn't locked: who started it, what it moves and how far it is.
+ */
+export const SpliceInProgress: FC<{
+  pending: SpliceChannel['pending_splice'];
+}> = ({ pending }) => {
+  if (!pending || !isSpliceInProgress(pending)) return null;
+  const who = t(
+    `splice.inProgress.who.${pending.initiator || 'unknown'}` as TranslationKey
+  );
+  return (
+    <div
+      className="flex items-start gap-2 rounded border border-orange-500/40 p-2 text-xs text-orange-600 dark:text-orange-400"
+      data-testid="splice-in-progress"
+    >
+      <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+      <div className="flex flex-col gap-1">
+        <span className="font-medium">{t('splice.inProgress.title')}</span>
+        <span>
+          {t('splice.inProgress.detail', {
+            who,
+            delta: signedSats(spliceDelta(pending)),
+            capacity: formatSats(pending.new_capacity),
+            confirmations: pending.confirmations,
+            depth: pending.lock_depth,
+          })}
+        </span>
+        <span>{t('splice.inProgress.wait')}</span>
+      </div>
+    </div>
   );
 };
 

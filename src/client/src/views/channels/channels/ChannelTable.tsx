@@ -54,6 +54,8 @@ import { config } from '@/config/thunderhubConfig';
 import { t } from '@/i18n';
 import { ChannelDetails } from './ChannelDetails';
 import { SpliceChannelByPoint, useSpliceStatus } from '../splice/SpliceView';
+import { isSpliceInProgress } from '../splice/splice.helpers';
+import type { SpliceChannel } from '../splice/SpliceInfo';
 import { defaultHiddenColumns } from './helpers';
 import { VisibilityState } from '@tanstack/react-table';
 import { Asset, REMOTE_COLOR } from '../types';
@@ -242,9 +244,15 @@ export const ChannelTable = ({
   // Whether each channel can be resized now (splice_status from LND).
   const { data: spliceData } = useSpliceStatus();
   const spliceStatus = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<
+      string,
+      { status: string; pending: SpliceChannel['pending_splice'] }
+    >();
     for (const c of spliceData?.getSpliceStatus.channels || []) {
-      map.set(c.channel_point, c.splice_status);
+      map.set(c.channel_point, {
+        status: c.splice_status,
+        pending: c.pending_splice,
+      });
     }
     return map;
   }, [spliceData]);
@@ -364,16 +372,24 @@ export const ChannelTable = ({
         ),
         spliceAction: (() => {
           const point = `${c.transaction_id}:${c.transaction_vout}`;
-          const status = spliceStatus.get(point);
+          const splice = spliceStatus.get(point);
+          const status = splice?.status;
+          const pending = splice?.pending;
           const unsupported = status === 'peer_unsupported';
           const offline = status === 'peer_offline';
+          const inProgress = isSpliceInProgress(pending);
           const tip = unsupported
             ? t('splice.icon.unsupported')
             : offline
               ? t('splice.icon.offline')
-              : status === 'pending'
-                ? t('splice.icon.pending')
-                : t('splice.actionTooltip');
+              : inProgress && pending
+                ? t('splice.icon.pendingConfs', {
+                    confirmations: pending.confirmations,
+                    depth: pending.lock_depth,
+                  })
+                : status === 'pending'
+                  ? t('splice.icon.pending')
+                  : t('splice.actionTooltip');
           return (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -383,7 +399,9 @@ export const ChannelTable = ({
                       ? 'cursor-not-allowed text-muted-foreground/60'
                       : offline
                         ? 'cursor-pointer text-muted-foreground hover:text-orange-400'
-                        : 'cursor-pointer hover:text-orange-400'
+                        : inProgress
+                          ? 'cursor-pointer text-orange-500 hover:text-orange-400'
+                          : 'cursor-pointer hover:text-orange-400'
                   }`}
                   aria-disabled={unsupported}
                   data-splice-status={status || 'unknown'}
