@@ -176,7 +176,9 @@ export const planCpfp = ({
       `The transaction already pays ${parent_rate} sat/vB; ask for more than that`
     );
   }
-  const child_vsize = estimateVsize([inputFormat], 1);
+  // One vB over the estimate: a signed taproot child measured 112 vB where
+  // the estimate says 111, which left the package just under the target.
+  const child_vsize = estimateVsize([inputFormat], 1) + 1;
   // One extra sat keeps the package at or above the requested rate.
   const needed =
     Math.ceil(targetRate * (parentVsize + child_vsize) - parentFee) + 1;

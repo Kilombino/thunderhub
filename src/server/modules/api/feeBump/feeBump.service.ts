@@ -181,7 +181,7 @@ export class FeeBumpService implements OnModuleDestroy {
         created_at: t.created_at,
         label: t.description || undefined,
         kind,
-        tokens: t.tokens,
+        tokens: t.is_outgoing ? -Math.abs(t.tokens) : t.tokens,
         fee: fee ?? undefined,
         vsize: read?.vsize,
         fee_rate: fee != null && read ? roundRate(fee / read.vsize) : undefined,
