@@ -47,7 +47,10 @@ export const feeRateToSatPerKw = (satPerVbyte: number): number => {
 
 // Virtual sizes of the inputs/outputs a LND wallet can produce.
 const INPUT_VBYTES: Record<string, number> = {
-  p2tr: 57.5,
+  // BLAKE2b Bitcoin taproot key-path signatures carry the sighash byte (65
+  // bytes, not 64): 41 + (1 + 1 + 65) / 4. With 57.5 a 1 sat/vB open of
+  // 11 coins came out at 0.9987 sat/vB and other nodes refused it.
+  p2tr: 57.75,
   p2wpkh: 68,
   np2wpkh: 91,
 };

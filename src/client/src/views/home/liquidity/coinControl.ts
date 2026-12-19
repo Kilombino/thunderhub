@@ -5,7 +5,7 @@
 export const MIN_FEE_RATE = 0.1;
 
 const INPUT_VBYTES: Record<string, number> = {
-  p2tr: 57.5,
+  p2tr: 57.75, // 65-byte signatures (sighash byte), see the server helper
   p2wpkh: 68,
   np2wpkh: 91,
 };

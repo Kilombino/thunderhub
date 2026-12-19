@@ -61,9 +61,9 @@ describe('feeBump helpers', () => {
       inputFormat: 'p2tr',
       targetRate: 1.5,
     });
-    // p2tr 1-in 1-out: ceil(10.5 + 57.5 + 43) = 111 vB, plus 1 of margin
-    expect(plan.child_vsize).toBe(112);
-    expect(plan.child_fee).toBe(Math.ceil(1.5 * 613 - 500) + 1);
+    // p2tr 1-in 1-out: ceil(10.5 + 57.75 + 43) = 112 vB, plus 1 of margin
+    expect(plan.child_vsize).toBe(113);
+    expect(plan.child_fee).toBe(Math.ceil(1.5 * 614 - 500) + 1);
     expect(plan.package_rate).toBeGreaterThanOrEqual(1.5);
     expect(plan.child_output).toBe(2_000_000 - plan.child_fee);
   });

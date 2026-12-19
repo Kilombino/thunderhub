@@ -86,14 +86,24 @@ describe('selectUtxos', () => {
 });
 
 describe('size estimates', () => {
+  it('keeps a 1 sat/vB open of 11 coins at or above 1 sat/vB (17 Dec 2026)', () => {
+    // 10 p2tr + 1 p2wpkh coins, channel + change: the signed transaction
+    // measured 742 vB and the old estimate (740) left it at 0.9987 sat/vB.
+    const formats = [...Array(10).fill('p2tr'), 'p2wpkh'];
+    const coins = formats.map(f => ({ tokens: 9_000_000, address_format: f }));
+    const plan = planFunding(coins, 10_000_000, 1);
+    expect(plan.vsize).toBeGreaterThanOrEqual(742);
+    expect(plan.fee / 742).toBeGreaterThanOrEqual(1);
+  });
+
   it('estimates the vsize of a funding transaction', () => {
-    // 10.5 + 57.5 + 68 + 2 * 43 = 222
-    expect(estimateVsize(['p2tr', 'p2wpkh'], 2)).toBe(222);
+    // ceil(10.5 + 57.75 + 68 + 2 * 43) = 223
+    expect(estimateVsize(['p2tr', 'p2wpkh'], 2)).toBe(223);
   });
 
   it('computes the largest change-less channel', () => {
-    // vsize = ceil(10.5 + 57.5 + 43) = 111; 26 sat/kw = 0.104 sat/vB
-    // fee = ceil(0.104 * 111) = 12, minus 2 sats margin
+    // vsize = ceil(10.5 + 57.75 + 43) = 112; 26 sat/kw = 0.104 sat/vB
+    // fee = ceil(0.104 * 112) = 12, minus 2 sats margin
     expect(maxChannelAmount([utxos[0]], 0.1)).toBe(50_000 - 12 - 2);
   });
 });
@@ -134,8 +144,8 @@ describe('summarizeFundedPsbt', () => {
     expect(summary.channel_amount).toBe(60_000);
     expect(summary.change).toBe(19_977);
     expect(summary.fee).toBe(23);
-    expect(summary.estimated_vsize).toBe(222);
-    expect(summary.estimated_fee_rate).toBe(0.104);
+    expect(summary.estimated_vsize).toBe(223);
+    expect(summary.estimated_fee_rate).toBe(0.103);
   });
 
   it('handles funding without change', () => {
