@@ -10,6 +10,7 @@ import {
   scidFromNumber,
   TargetChannel,
   waitingTargets,
+  failedRoundsWait,
   feeWithinBudget,
   idleChannels,
   localRatio,
@@ -564,6 +565,44 @@ describe('LNDg-style target rebalancing', () => {
         new Set(['t1'])
       )
     ).toEqual([]);
+  });
+
+  it('waits longer after failed rounds in a row, up to 12 h', () => {
+    const M = 60000;
+    // rounds of four attempts a minute apart, every 18 minutes
+    const rounds = (target: string, n: number, lastAt: number) =>
+      Array.from({ length: n }, (_, r) =>
+        [0, 1, 2, 3].map(i => ({
+          target,
+          at: lastAt - r * 18 * M - (3 - i) * M,
+          ok: false,
+        }))
+      ).flat();
+    expect(failedRoundsWait(1, 30)).toBe(30);
+    expect(failedRoundsWait(2, 30)).toBe(60);
+    expect(failedRoundsWait(3, 30)).toBe(120);
+    expect(failedRoundsWait(6, 30)).toBe(720);
+    expect(failedRoundsWait(40, 30)).toBe(720);
+    expect(failedRoundsWait(2, 90)).toBe(90);
+    const waiting = waitingTargets(
+      [
+        // one failed round, 40 min ago: free again (wait_minutes 30)
+        ...rounds('one', 1, NOW - 40 * M),
+        // two in a row, the last 40 min ago: waits 1 h
+        ...rounds('two', 2, NOW - 40 * M),
+        // two in a row, the last 61 min ago: free again
+        ...rounds('two_done', 2, NOW - 61 * M),
+        // five in a row, the last 7 h ago: waits 8 h
+        ...rounds('five', 5, NOW - 7 * 60 * M),
+        // a success after many failures starts over
+        ...rounds('reset', 5, NOW - 60 * M),
+        { target: 'reset', at: NOW - 50 * M, ok: true },
+        { target: 'reset', at: NOW - 40 * M, ok: false },
+      ],
+      30,
+      NOW
+    );
+    expect([...waiting].sort()).toEqual(['five', 'two']);
   });
 
   it('rapid fire grows 21 % on success and halves down to 69420', () => {

@@ -984,7 +984,8 @@ export class AutomationService {
     snap: Snapshot,
     cfg: AutomationConfig
   ) {
-    const log = await this.rows(snap.pubkey, Date.now() - DAY);
+    // 3 days: enough history for the longest wait after failed rounds (12 h)
+    const log = await this.rows(snap.pubkey, Date.now() - 3 * DAY);
     let spent = this.spentToday(log, cfg.simulate);
     const plans = this.targetPlans(snap, cfg, log);
     let done = 0;

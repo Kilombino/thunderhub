@@ -783,20 +783,48 @@ export const planTargetRebalances = (
 /**
  * Targets still waiting after their last attempt: a failed one waits
  * wait_minutes from when it ended, a successful one doesn't (LNDg).
+ * Rounds that fail one after another wait longer (Kilombino, 19 Dec 2026:
+ * a target with no route at its fee limit was tried every 18 minutes all
+ * night): the second failed round in a row waits 1 h, then 2, 4, 8 and at
+ * most 12 h, never less than wait_minutes. A round is the attempts of one
+ * run, which follow each other within a few minutes.
  */
+export const ROUND_GAP_MS = 5 * 60 * 1000;
+export const BACKOFF_MAX_MINUTES = 12 * 60;
+
+export const failedRoundsWait = (rounds: number, waitMinutes: number) =>
+  rounds <= 1
+    ? waitMinutes
+    : Math.max(
+        waitMinutes,
+        Math.min(BACKOFF_MAX_MINUTES, 60 * 2 ** Math.min(rounds - 2, 10))
+      );
+
 export const waitingTargets = (
   attempts: { target: string; at: number; ok: boolean }[],
   waitMinutes: number,
   now: number
 ): Set<string> => {
-  const last = new Map<string, { at: number; ok: boolean }>();
+  const byTarget = new Map<string, { at: number; ok: boolean }[]>();
   for (const a of attempts) {
-    const seen = last.get(a.target);
-    if (!seen || a.at >= seen.at) last.set(a.target, a);
+    const list = byTarget.get(a.target) || [];
+    list.push(a);
+    byTarget.set(a.target, list);
   }
   const waiting = new Set<string>();
-  for (const [target, a] of last) {
-    if (!a.ok && now - a.at <= waitMinutes * 60 * 1000) waiting.add(target);
+  for (const [target, list] of byTarget) {
+    list.sort((x, y) => y.at - x.at);
+    if (list[0].ok) continue;
+    // failed rounds in a row, newest first, back to the last success
+    let rounds = 0;
+    let previous = Infinity;
+    for (const a of list) {
+      if (a.ok) break;
+      if (previous - a.at > ROUND_GAP_MS) rounds++;
+      previous = a.at;
+    }
+    if (now - list[0].at <= failedRoundsWait(rounds, waitMinutes) * 60 * 1000)
+      waiting.add(target);
   }
   return waiting;
 };
