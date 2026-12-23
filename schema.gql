@@ -364,6 +364,7 @@ type Channel {
   is_partner_initiated: Boolean!
   is_private: Boolean!
   local_balance: Float!
+  local_max_pending_mtokens: String
   local_reserve: Float!
   note: String
   partner_fee_info: SingleChannel
@@ -374,6 +375,7 @@ type Channel {
   pending_resume: PendingResume!
   received: Float!
   remote_balance: Float!
+  remote_max_pending_mtokens: String
   remote_reserve: Float!
   sent: Float!
   time_offline: Float

@@ -388,6 +388,7 @@ export type Channel = {
   is_partner_initiated: Scalars['Boolean']['output'];
   is_private: Scalars['Boolean']['output'];
   local_balance: Scalars['Float']['output'];
+  local_max_pending_mtokens?: Maybe<Scalars['String']['output']>;
   local_reserve: Scalars['Float']['output'];
   note?: Maybe<Scalars['String']['output']>;
   partner_fee_info?: Maybe<SingleChannel>;
@@ -398,6 +399,7 @@ export type Channel = {
   pending_resume: PendingResume;
   received: Scalars['Float']['output'];
   remote_balance: Scalars['Float']['output'];
+  remote_max_pending_mtokens?: Maybe<Scalars['String']['output']>;
   remote_reserve: Scalars['Float']['output'];
   sent: Scalars['Float']['output'];
   time_offline?: Maybe<Scalars['Float']['output']>;

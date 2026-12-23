@@ -43,6 +43,7 @@ export const channels = {
     partnerFees: 'Partner Fees',
     myHtlc: 'My HTLC',
     partnerHtlc: 'Partner HTLC',
+    inflightCap: 'In-flight cap',
     bars: 'Bars',
     asset: 'Asset ({name})',
   },
@@ -78,6 +79,8 @@ export const channels = {
     min: 'Min',
     balance: 'Balance',
     proportional: 'Proportional',
+    inflightOurs: 'Ours',
+    inflightPeers: "Peer's",
     activity: 'Activity',
     closedSince: 'Closed Since',
     closeType: 'Close Type',
@@ -90,6 +93,11 @@ export const channels = {
     transactionFee: 'Transaction Fee',
     transaction: 'Transaction',
     closeTransaction: 'Close Transaction',
+  },
+  inflightCap: {
+    unlimited: 'No limit',
+    lowTooltip:
+      'This in-flight cap ({cap} sats) is lower than the channel size ({capacity} sats), so a single payment over it finds no route. After a splice, a reconnection with the peer usually raises it.',
   },
   closed: {
     empty: 'No closed channels found',

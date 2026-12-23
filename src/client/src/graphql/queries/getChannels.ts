@@ -14,6 +14,8 @@ export const GET_CHANNELS = gql`
       is_private
       local_balance
       local_reserve
+      local_max_pending_mtokens
+      remote_max_pending_mtokens
       partner_public_key
       past_states
       received

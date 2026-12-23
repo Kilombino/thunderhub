@@ -135,6 +135,14 @@ export class Channel {
   local_balance: number;
   @Field()
   local_reserve: number;
+  // In-flight cap: most we can have in outgoing HTLCs at once (the peer's
+  // limit on us, LND local_constraints.max_pending_amt_msat).
+  @Field({ nullable: true })
+  local_max_pending_mtokens?: string;
+  // Most the peer can have in HTLCs towards us at once (our limit on them,
+  // LND remote_constraints.max_pending_amt_msat).
+  @Field({ nullable: true })
+  remote_max_pending_mtokens?: string;
   @Field()
   partner_public_key: string;
   @Field()

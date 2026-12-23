@@ -22,6 +22,8 @@ export type GetChannelsQuery = {
     is_private: boolean;
     local_balance: number;
     local_reserve: number;
+    local_max_pending_mtokens?: string | null;
+    remote_max_pending_mtokens?: string | null;
     partner_public_key: string;
     past_states: number;
     received: number;
@@ -112,6 +114,8 @@ export const GetChannelsDocument = gql`
       is_private
       local_balance
       local_reserve
+      local_max_pending_mtokens
+      remote_max_pending_mtokens
       partner_public_key
       past_states
       received

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Check,
@@ -45,6 +46,7 @@ import { getErrorContent } from '../../../utils/error';
 import {
   blockToTime,
   formatAssetAmount,
+  formatSats,
   formatSeconds,
   getPercent,
 } from '../../../utils/helpers';
@@ -56,9 +58,63 @@ import { ChannelDetails } from './ChannelDetails';
 import { SpliceChannelByPoint, useSpliceStatus } from '../splice/SpliceView';
 import { isSpliceInProgress } from '../splice/splice.helpers';
 import type { SpliceChannel } from '../splice/SpliceInfo';
-import { defaultHiddenColumns } from './helpers';
+import { defaultHiddenColumns, withOptInColumns } from './helpers';
+import {
+  isInflightCapLow,
+  isInflightCapUnlimited,
+  mtokensToSats,
+} from './inflightCap';
 import { VisibilityState } from '@tanstack/react-table';
 import { Asset, REMOTE_COLOR } from '../types';
+
+// ── InflightCapCell ───────────────────────────────────────────────────────────
+
+const InflightCapCell = ({
+  sats,
+  low,
+  unlimited,
+  capacity,
+}: {
+  sats: number | null;
+  low: boolean;
+  unlimited: boolean;
+  capacity: number;
+}) => {
+  if (sats == null) return <span className="text-muted-foreground">-</span>;
+  if (unlimited) {
+    return (
+      <div className="whitespace-nowrap text-muted-foreground">
+        {t('channels.inflightCap.unlimited')}
+      </div>
+    );
+  }
+  if (!low) {
+    return (
+      <div className="whitespace-nowrap">
+        <Price amount={sats} />
+      </div>
+    );
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div
+          className="inline-flex items-center gap-1 whitespace-nowrap text-orange-500"
+          data-inflight-low="true"
+        >
+          <AlertTriangle size={14} className="shrink-0" />
+          <Price amount={sats} />
+        </div>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">
+        {t('channels.inflightCap.lowTooltip', {
+          cap: formatSats(sats),
+          capacity: formatSats(capacity),
+        })}
+      </TooltipContent>
+    </Tooltip>
+  );
+};
 
 const getBar = (top: number, bottom: number) => {
   const percent = (top / bottom) * 100;
@@ -227,9 +283,18 @@ export const ChannelTable = ({
     onError: error => toast.error(getErrorContent(error)),
   });
 
-  const [hiddenColumns, setHiddenColumns] = useLocalStorage(
+  const [savedHiddenColumns, setHiddenColumns] = useLocalStorage(
     storageKey,
     defaultHiddenColumns
+  );
+  // Which opt-in columns this saved list already knows about, so a column
+  // added later starts hidden without undoing the user's own choice.
+  const [introducedColumns, setIntroducedColumns] = useLocalStorage<
+    string[] | null
+  >(`${storageKey}-introduced`, null);
+  const { hidden: hiddenColumns, introduced: allIntroduced } = useMemo(
+    () => withOptInColumns(savedHiddenColumns, introducedColumns),
+    [savedHiddenColumns, introducedColumns]
   );
 
   const numberStringSorting = useCallback(
@@ -350,6 +415,25 @@ export const ChannelTable = ({
         pending_outgoing_tokens: c.pending_resume.outgoing_tokens || '-',
         pending_total_amount: c.pending_resume.total_amount || '-',
         pending_total_tokens: c.pending_resume.total_tokens || '-',
+      };
+
+      const inflight = {
+        inflightLocal: mtokensToSats(c.local_max_pending_mtokens),
+        inflightRemote: mtokensToSats(c.remote_max_pending_mtokens),
+        inflightLocalLow: isInflightCapLow(
+          c.local_max_pending_mtokens,
+          c.capacity
+        ),
+        inflightRemoteLow: isInflightCapLow(
+          c.remote_max_pending_mtokens,
+          c.capacity
+        ),
+        inflightLocalUnlimited: isInflightCapUnlimited(
+          c.local_max_pending_mtokens
+        ),
+        inflightRemoteUnlimited: isInflightCapUnlimited(
+          c.remote_max_pending_mtokens
+        ),
       };
 
       const timeOnline = c.time_online || 0;
@@ -503,6 +587,7 @@ export const ChannelTable = ({
         ...myInfo,
         ...pending,
         ...partnerInfo,
+        ...inflight,
         ...actions,
         ...assetFields,
         note: c.note ?? '',
@@ -863,6 +948,38 @@ export const ChannelTable = ({
         ],
       },
       {
+        id: 'In-flight cap',
+        header: t('channels.groups.inflightCap'),
+        columns: [
+          {
+            header: t('channels.columns.inflightOurs'),
+            accessorKey: 'inflightLocal',
+            sortingFn: numberStringSorting('inflightLocal'),
+            cell: ({ row }: any) => (
+              <InflightCapCell
+                sats={row.original.inflightLocal}
+                low={row.original.inflightLocalLow}
+                unlimited={row.original.inflightLocalUnlimited}
+                capacity={row.original.capacity}
+              />
+            ),
+          },
+          {
+            header: t('channels.columns.inflightPeers'),
+            accessorKey: 'inflightRemote',
+            sortingFn: numberStringSorting('inflightRemote'),
+            cell: ({ row }: any) => (
+              <InflightCapCell
+                sats={row.original.inflightRemote}
+                low={row.original.inflightRemoteLow}
+                unlimited={row.original.inflightRemoteUnlimited}
+                capacity={row.original.capacity}
+              />
+            ),
+          },
+        ],
+      },
+      {
         id: 'Bars',
         header: t('channels.groups.bars'),
         columns: [
@@ -949,6 +1066,9 @@ export const ChannelTable = ({
 
   const handleToggle = (hide: boolean, id: string) => {
     const filtered = hiddenColumns.filter(key => key !== id);
+    if (introducedColumns?.length !== allIntroduced.length) {
+      setIntroducedColumns(allIntroduced);
+    }
     if (hide) {
       setHiddenColumns([...filtered, id]);
     } else {

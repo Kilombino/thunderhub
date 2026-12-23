@@ -47,6 +47,7 @@ export const channels: PartialMessages['channels'] = {
     partnerFees: 'Comisiones del par',
     myHtlc: 'Mis HTLC',
     partnerHtlc: 'HTLC del par',
+    inflightCap: 'Límite en vuelo',
     bars: 'Barras',
     asset: 'Activo ({name})',
   },
@@ -82,6 +83,8 @@ export const channels: PartialMessages['channels'] = {
     min: 'Mín.',
     balance: 'Saldo',
     proportional: 'Proporcional',
+    inflightOurs: 'Nuestro',
+    inflightPeers: 'Del par',
     activity: 'Actividad',
     closedSince: 'Cerrado hace',
     closeType: 'Tipo de cierre',
@@ -94,6 +97,11 @@ export const channels: PartialMessages['channels'] = {
     transactionFee: 'Comisión de la transacción',
     transaction: 'Transacción',
     closeTransaction: 'Transacción de cierre',
+  },
+  inflightCap: {
+    unlimited: 'Sin límite',
+    lowTooltip:
+      'Este límite en vuelo ({cap} sats) es menor que el tamaño del canal ({capacity} sats), así que un pago que lo supere no encuentra ruta. Después de un splice, una reconexión con el par suele subirlo.',
   },
   closed: {
     empty: 'No hay canales cerrados',
