@@ -37,6 +37,7 @@ export type GetChannelsQuery = {
     unsettled_balance: number;
     channel_age: number;
     note?: string | null;
+    peer_inflight_cap?: boolean | null;
     pending_resume: {
       __typename?: 'PendingResume';
       incoming_tokens: number;
@@ -129,6 +130,7 @@ export const GetChannelsDocument = gql`
       unsettled_balance
       channel_age
       note
+      peer_inflight_cap
       pending_resume {
         incoming_tokens
         outgoing_tokens

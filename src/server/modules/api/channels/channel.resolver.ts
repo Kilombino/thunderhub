@@ -10,6 +10,7 @@ import { UserId } from '../../security/security.types';
 import { Channel, SingleChannelParentType } from './channels.types';
 import { ChannelMetadataService } from './channel-metadata.service';
 import { NoteOwnerService } from './note-owner.service';
+import { hasInflightCapFeature, htlcTotals } from './htlcs.helpers';
 
 @Resolver(Channel)
 export class ChannelResolver {
@@ -32,38 +33,37 @@ export class ChannelResolver {
 
   @ResolveField()
   async pending_resume(@Parent() { pending_payments }: Channel) {
-    const total = pending_payments.reduce(
-      (prev, current) => {
-        const { is_outgoing, tokens } = current;
-
-        return {
-          incoming_tokens: is_outgoing
-            ? prev.incoming_tokens
-            : prev.incoming_tokens + tokens,
-          outgoing_tokens: is_outgoing
-            ? prev.outgoing_tokens + tokens
-            : prev.outgoing_tokens,
-          incoming_amount: is_outgoing
-            ? prev.incoming_amount
-            : prev.incoming_amount + 1,
-          outgoing_amount: is_outgoing
-            ? prev.incoming_amount + 1
-            : prev.incoming_amount,
-        };
-      },
-      {
-        incoming_tokens: 0,
-        outgoing_tokens: 0,
-        incoming_amount: 0,
-        outgoing_amount: 0,
-      }
-    );
-
+    // The outgoing count used to add up the incoming one (upstream bug).
+    const t = htlcTotals(pending_payments);
     return {
-      ...total,
-      total_tokens: total.incoming_tokens + total.outgoing_tokens,
-      total_amount: total.incoming_amount + total.outgoing_amount,
+      incoming_tokens: t.incoming_tokens,
+      outgoing_tokens: t.outgoing_tokens,
+      incoming_amount: t.incoming_count,
+      outgoing_amount: t.outgoing_count,
+      total_tokens: t.tokens,
+      total_amount: t.count,
     };
+  }
+
+  /**
+   * Whether the peer sets feature bit 516/517 (it raises the in-flight
+   * cap after a splice): from its init message while connected, else from
+   * its node announcement. Null when neither is known.
+   */
+  @ResolveField(() => Boolean, { nullable: true })
+  async peer_inflight_cap(
+    @CurrentUser() user: UserId,
+    @Parent()
+    {
+      partner_public_key,
+      peer_features,
+    }: Channel & { peer_features?: { bit: number }[] | null }
+  ): Promise<boolean | null> {
+    if (peer_features) return hasInflightCapFeature(peer_features);
+    const [node] = await toWithError(
+      this.nodeService.getNode(user.id, partner_public_key, true)
+    );
+    return hasInflightCapFeature((node as any)?.features);
   }
 
   @ResolveField()

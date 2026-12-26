@@ -13,6 +13,10 @@ export const GET_NODE_BALANCES = gql`
         active
         commit
         pending
+        inbound
+        inbound_active
+        htlc_count
+        htlc_tokens
       }
     }
   }

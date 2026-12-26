@@ -395,6 +395,8 @@ export type Channel = {
   partner_node_info: Node;
   partner_public_key: Scalars['String']['output'];
   past_states: Scalars['Float']['output'];
+  /** The peer sets feature bit 516/517 (raises the in-flight cap after a splice); null if unknown */
+  peer_inflight_cap?: Maybe<Scalars['Boolean']['output']>;
   pending_payments: Array<PendingPayment>;
   pending_resume: PendingResume;
   received: Scalars['Float']['output'];
@@ -835,6 +837,14 @@ export type LightningBalance = {
   active: Scalars['String']['output'];
   commit: Scalars['String']['output'];
   confirmed: Scalars['String']['output'];
+  /** HTLCs in flight on all channels */
+  htlc_count: Scalars['Float']['output'];
+  /** Sats in those HTLCs */
+  htlc_tokens: Scalars['String']['output'];
+  /** Inbound liquidity: the peers' side of every channel */
+  inbound: Scalars['String']['output'];
+  /** Inbound liquidity of active channels only */
+  inbound_active: Scalars['String']['output'];
   pending: Scalars['String']['output'];
 };
 
@@ -1398,10 +1408,34 @@ export type PendingChannel = {
   transaction_vout: Scalars['Float']['output'];
 };
 
+export type PendingHtlc = {
+  __typename?: 'PendingHtlc';
+  /** Blocks until it expires (negative: expired) */
+  blocks_left: Scalars['Float']['output'];
+  channel_id: Scalars['String']['output'];
+  counterpart_channel?: Maybe<Scalars['String']['output']>;
+  counterpart_node_info?: Maybe<Node>;
+  counterpart_public_key?: Maybe<Scalars['String']['output']>;
+  /** Payment hash */
+  hash: Scalars['String']['output'];
+  is_outgoing: Scalars['Boolean']['output'];
+  /** forward, payment, receive or unknown */
+  kind: Scalars['String']['output'];
+  partner_node_info: Node;
+  partner_public_key: Scalars['String']['output'];
+  /** Block height the HTLC expires at */
+  timeout: Scalars['Float']['output'];
+  tokens: Scalars['Float']['output'];
+};
+
 export type PendingPayment = {
   __typename?: 'PendingPayment';
   id: Scalars['String']['output'];
+  in_channel?: Maybe<Scalars['String']['output']>;
+  /** A forward we route */
+  is_forward?: Maybe<Scalars['Boolean']['output']>;
   is_outgoing: Scalars['Boolean']['output'];
+  out_channel?: Maybe<Scalars['String']['output']>;
   timeout: Scalars['Float']['output'];
   tokens: Scalars['Float']['output'];
 };
@@ -1548,6 +1582,7 @@ export type Query = {
   getPeers: Array<Peer>;
   getPendingChainTransactions: Array<PendingChainTransaction>;
   getPendingChannels: Array<PendingChannel>;
+  getPendingHtlcs: Array<PendingHtlc>;
   getSpliceHistory: Array<SpliceHistoryChannel>;
   getSpliceStatus: SpliceStatus;
   getTelegramAlerts: TelegramAlertsConfig;

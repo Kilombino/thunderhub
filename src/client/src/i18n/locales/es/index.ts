@@ -14,6 +14,7 @@ import { offers } from './offers';
 import { splicings } from './splicings';
 import { automation } from './automation';
 import { live } from './live';
+import { htlcs } from './htlcs';
 
 export const es: PartialMessages = {
   common,
@@ -31,4 +32,5 @@ export const es: PartialMessages = {
   splicings,
   automation,
   live,
+  htlcs,
 };

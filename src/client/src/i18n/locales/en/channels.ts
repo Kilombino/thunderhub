@@ -81,6 +81,7 @@ export const channels = {
     proportional: 'Proportional',
     inflightOurs: 'Ours',
     inflightPeers: "Peer's",
+    announces517: 'Announces 517',
     activity: 'Activity',
     closedSince: 'Closed Since',
     closeType: 'Close Type',
@@ -96,6 +97,11 @@ export const channels = {
   },
   inflightCap: {
     unlimited: 'No limit',
+    yes: 'Yes',
+    no: 'No',
+    unknown: '?',
+    featureTooltip:
+      'Whether the peer sets feature bit 516/517: it raises the in-flight cap to the new size after a splice (two reconnections). From its init message while connected, else from its node announcement.',
     lowTooltip:
       'This in-flight cap ({cap} sats) is lower than the channel size ({capacity} sats), so a single payment over it finds no route. After a splice, a reconnection with the peer usually raises it.',
   },

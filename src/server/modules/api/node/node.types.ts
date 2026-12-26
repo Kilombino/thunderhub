@@ -90,6 +90,14 @@ export class LightningBalance {
   commit: string;
   @Field()
   pending: string;
+  @Field({ description: "Inbound liquidity: the peers' side of every channel" })
+  inbound: string;
+  @Field({ description: 'Inbound liquidity of active channels only' })
+  inbound_active: string;
+  @Field({ description: 'HTLCs in flight on all channels' })
+  htlc_count: number;
+  @Field({ description: 'Sats in those HTLCs' })
+  htlc_tokens: string;
 }
 
 @ObjectType()

@@ -371,6 +371,11 @@ type Channel {
   partner_node_info: Node!
   partner_public_key: String!
   past_states: Float!
+
+  """
+  The peer sets feature bit 516/517 (raises the in-flight cap after a splice); null if unknown
+  """
+  peer_inflight_cap: Boolean
   pending_payments: [PendingPayment!]!
   pending_resume: PendingResume!
   received: Float!
@@ -781,6 +786,18 @@ type LightningBalance {
   active: String!
   commit: String!
   confirmed: String!
+
+  """HTLCs in flight on all channels"""
+  htlc_count: Float!
+
+  """Sats in those HTLCs"""
+  htlc_tokens: String!
+
+  """Inbound liquidity: the peers' side of every channel"""
+  inbound: String!
+
+  """Inbound liquidity of active channels only"""
+  inbound_active: String!
   pending: String!
 }
 
@@ -1147,9 +1164,36 @@ type PendingChannel {
   transaction_vout: Float!
 }
 
+type PendingHtlc {
+  """Blocks until it expires (negative: expired)"""
+  blocks_left: Float!
+  channel_id: String!
+  counterpart_channel: String
+  counterpart_node_info: Node
+  counterpart_public_key: String
+
+  """Payment hash"""
+  hash: String!
+  is_outgoing: Boolean!
+
+  """forward, payment, receive or unknown"""
+  kind: String!
+  partner_node_info: Node!
+  partner_public_key: String!
+
+  """Block height the HTLC expires at"""
+  timeout: Float!
+  tokens: Float!
+}
+
 type PendingPayment {
   id: String!
+  in_channel: String
+
+  """A forward we route"""
+  is_forward: Boolean
   is_outgoing: Boolean!
+  out_channel: String
   timeout: Float!
   tokens: Float!
 }
@@ -1287,6 +1331,7 @@ type Query {
   getPeers: [Peer!]!
   getPendingChainTransactions: [PendingChainTransaction!]!
   getPendingChannels: [PendingChannel!]!
+  getPendingHtlcs: [PendingHtlc!]!
   getSpliceHistory: [SpliceHistoryChannel!]!
   getSpliceStatus: SpliceStatus!
   getTelegramAlerts: TelegramAlertsConfig!

@@ -12,9 +12,10 @@ import { ChannelMetadataService } from './channel-metadata.service';
 import { NoteOwnerService } from './note-owner.service';
 import { FetchModule } from '../../fetch/fetch.module';
 import { TapdModule } from '../../node/tapd/tapd.module';
+import { SpliceModule } from '../splice/splice.module';
 
 @Module({
-  imports: [NodeModule, FetchModule, TapdModule],
+  imports: [NodeModule, FetchModule, TapdModule, SpliceModule],
   providers: [
     ChannelsResolver,
     ChannelResolver,

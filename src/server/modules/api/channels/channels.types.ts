@@ -27,6 +27,40 @@ export class PendingPayment {
   timeout: number;
   @Field()
   tokens: number;
+  @Field({ nullable: true, description: 'A forward we route' })
+  is_forward?: boolean;
+  @Field({ nullable: true })
+  in_channel?: string;
+  @Field({ nullable: true })
+  out_channel?: string;
+}
+
+@ObjectType()
+export class PendingHtlc {
+  @Field()
+  channel_id: string;
+  @Field()
+  partner_public_key: string;
+  @Field(() => Node)
+  partner_node_info: Node;
+  @Field()
+  is_outgoing: boolean;
+  @Field()
+  tokens: number;
+  @Field({ description: 'Block height the HTLC expires at' })
+  timeout: number;
+  @Field({ description: 'Blocks until it expires (negative: expired)' })
+  blocks_left: number;
+  @Field({ description: 'Payment hash' })
+  hash: string;
+  @Field({ description: 'forward, payment, receive or unknown' })
+  kind: string;
+  @Field({ nullable: true })
+  counterpart_channel?: string;
+  @Field({ nullable: true })
+  counterpart_public_key?: string;
+  @Field(() => Node, { nullable: true })
+  counterpart_node_info?: Node;
 }
 
 @ObjectType()
@@ -179,6 +213,12 @@ export class Channel {
   asset?: ChannelAsset;
   @Field({ nullable: true })
   note?: string;
+  @Field({
+    nullable: true,
+    description:
+      'The peer sets feature bit 516/517 (raises the in-flight cap after a splice); null if unknown',
+  })
+  peer_inflight_cap?: boolean;
 }
 
 export type SingleChannelParentType = {

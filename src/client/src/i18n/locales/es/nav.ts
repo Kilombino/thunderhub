@@ -18,6 +18,7 @@ export const nav: PartialMessages['nav'] = {
     forwards: 'Reenvíos',
     chain: 'On-chain',
     splicings: 'Splicings',
+    htlcs: 'HTLCs en vuelo',
     offers: 'Ofertas BOLT12',
     automation: 'Automatización',
     tools: 'Herramientas',
@@ -45,6 +46,11 @@ export const nav: PartialMessages['nav'] = {
   bar: {
     balance: 'Saldo',
     lightning: 'Lightning',
+    outbound: 'Saliente',
+    inbound: 'Entrante',
+    outboundTooltip: 'Lo que puedes enviar: tu lado de todos los canales',
+    inboundTooltip:
+      'Lo que puedes recibir: el lado de los pares en todos los canales ({active} en canales activos)',
     onchain: 'On-chain',
     pending: 'pendiente',
     channels: 'Canales',

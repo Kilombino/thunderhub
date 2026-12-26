@@ -434,6 +434,9 @@ export const ChannelTable = ({
         inflightRemoteUnlimited: isInflightCapUnlimited(
           c.remote_max_pending_mtokens
         ),
+        // Sortable: yes 2, no 1, unknown 0.
+        announces517:
+          c.peer_inflight_cap == null ? 0 : c.peer_inflight_cap ? 2 : 1,
       };
 
       const timeOnline = c.time_online || 0;
@@ -738,7 +741,6 @@ export const ChannelTable = ({
           {
             header: t('channels.columns.channelId'),
             accessorKey: 'id',
-            enableHiding: false,
             cell: ({ row }: any) => (
               <div className="whitespace-nowrap">
                 {getChannelLink(
@@ -976,6 +978,33 @@ export const ChannelTable = ({
                 capacity={row.original.capacity}
               />
             ),
+          },
+          {
+            header: t('channels.columns.announces517'),
+            accessorKey: 'announces517',
+            sortingFn: numberStringSorting('announces517'),
+            cell: ({ row }: any) => {
+              const v = row.original.announces517;
+              return (
+                <span
+                  title={t('channels.inflightCap.featureTooltip')}
+                  data-announces-517={v === 2 ? 'yes' : v === 1 ? 'no' : '?'}
+                  className={
+                    v === 2
+                      ? 'text-green-600 dark:text-green-400'
+                      : v === 1
+                        ? 'text-orange-600 dark:text-orange-400'
+                        : 'text-muted-foreground'
+                  }
+                >
+                  {v === 2
+                    ? t('channels.inflightCap.yes')
+                    : v === 1
+                      ? t('channels.inflightCap.no')
+                      : t('channels.inflightCap.unknown')}
+                </span>
+              );
+            },
           },
         ],
       },

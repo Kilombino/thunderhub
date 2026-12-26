@@ -29,6 +29,7 @@ export const GET_CHANNELS = gql`
       unsettled_balance
       channel_age
       note
+      peer_inflight_cap
       pending_resume {
         incoming_tokens
         outgoing_tokens

@@ -9,7 +9,16 @@ import {
   Box,
   Server,
   CircleCheck,
+  ArrowDown,
+  ArrowUp,
+  Hourglass,
 } from 'lucide-react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { Link } from '../../components/link/Link';
 import { Price } from '../../components/price/Price';
 import { useNodeInfo } from '../../hooks/UseNodeInfo';
 import { useNodeBalances } from '../../hooks/UseNodeBalances';
@@ -18,7 +27,7 @@ import Big from 'big.js';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import { t } from '@/i18n';
+import { getLocale, t } from '@/i18n';
 
 const subscribeToTheme = (cb: () => void) => {
   const observer = new MutationObserver(cb);
@@ -188,9 +197,41 @@ export const NodeInfoBar = () => {
             )}
           />
           <span className={label}>{t('nav.bar.lightning')}</span>
-          <span className={value}>
-            <Price amount={totalLightning} />
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className={cn(value, 'inline-flex items-center gap-0.5')}
+                data-testid="bar-outbound"
+              >
+                <ArrowUp size={10} className="text-orange-500" />
+                <span className="sr-only">{t('nav.bar.outbound')}</span>
+                <Price amount={totalLightning} />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t('nav.bar.outbound')}: {t('nav.bar.outboundTooltip')}
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className={cn(value, 'inline-flex items-center gap-0.5')}
+                data-testid="bar-inbound"
+              >
+                <ArrowDown size={10} className="text-green-500" />
+                <span className="sr-only">{t('nav.bar.inbound')}</span>
+                <Price amount={String(lightning.inbound || 0)} />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t('nav.bar.inbound')}:{' '}
+              {t('nav.bar.inboundTooltip', {
+                active: Number(lightning.inbound_active || 0).toLocaleString(
+                  getLocale()
+                ),
+              })}
+            </TooltipContent>
+          </Tooltip>
           {channelPending > 0 && (
             <span className="text-muted-foreground/50 text-[10px] inline-flex items-center gap-0.5">
               +<Price amount={String(lightning.pending)} />{' '}
@@ -198,6 +239,48 @@ export const NodeInfoBar = () => {
             </span>
           )}
         </div>
+
+        {/* HTLCs in flight */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span>
+              <Link to="/htlcs" noStyling>
+                <div
+                  className={cn(
+                    pill,
+                    'hover:bg-muted transition-colors',
+                    !lightning.htlc_count && 'opacity-60'
+                  )}
+                  data-testid="bar-htlcs"
+                >
+                  <Hourglass
+                    size={11}
+                    className={
+                      lightning.htlc_count
+                        ? 'text-orange-500'
+                        : 'text-muted-foreground/60'
+                    }
+                  />
+                  <span className={label}>{t('htlcs.header')}</span>
+                  <span className={value}>{lightning.htlc_count || 0}</span>
+                  {!!lightning.htlc_count && (
+                    <span className="text-muted-foreground/70 text-[10px] inline-flex items-center gap-0.5">
+                      <Price amount={String(lightning.htlc_tokens || 0)} />
+                    </span>
+                  )}
+                </div>
+              </Link>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            {t('htlcs.headerTooltip', {
+              count: lightning.htlc_count || 0,
+              tokens: Number(lightning.htlc_tokens || 0).toLocaleString(
+                getLocale()
+              ),
+            })}
+          </TooltipContent>
+        </Tooltip>
 
         {/* On-chain balance */}
         <div className={pill}>

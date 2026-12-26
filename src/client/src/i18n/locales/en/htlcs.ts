@@ -1,0 +1,35 @@
+export const htlcs = {
+  title: 'HTLCs in flight',
+  intro:
+    'Every payment locked in a channel right now (HTLC): which way, how much, when it expires and whether it is a forward or a payment of this node.',
+  empty: 'No HTLCs in flight.',
+  totals: '{count} HTLCs · {tokens} sats ({incoming} in, {outgoing} out)',
+  refresh: 'Refresh',
+  filter: 'Peer, channel or hash',
+  columns: {
+    channel: 'Channel',
+    peer: 'Peer',
+    direction: 'Direction',
+    amount: 'Amount',
+    expiry: 'Expires at',
+    blocksLeft: 'Blocks left',
+    kind: 'What',
+    other: 'Other side',
+    hash: 'Payment hash',
+  },
+  direction: {
+    in: 'Incoming',
+    out: 'Outgoing',
+  },
+  kind: {
+    forward: 'Forward',
+    payment: 'Own payment',
+    receive: 'Paid to this node',
+    unknown: 'Unknown',
+  },
+  blocks: '{count} blocks (~{time})',
+  expired: 'expired {count} blocks ago',
+  soon: 'Expires within 24 blocks',
+  header: 'HTLCs',
+  headerTooltip: '{count} HTLCs in flight, {tokens} sats: open the list',
+};

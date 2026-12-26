@@ -1,5 +1,6 @@
 import { Args, Parent, Query, ResolveField, Resolver } from '@nestjs/graphql';
 import { NodeService } from '../../node/node.service';
+import { htlcTotals } from '../channels/htlcs.helpers';
 import { CurrentUser } from '../../security/security.decorators';
 import { UserId } from '../../security/security.types';
 import {
@@ -86,10 +87,20 @@ export class BalancesResolver {
       .map(c => c.commit_transaction_fee)
       .reduce((total, fee) => total + fee, 0);
 
+    const inbound = channels.reduce((t, c) => t + (c.remote_balance || 0), 0);
+    const inbound_active = channels
+      .filter(c => c.is_active)
+      .reduce((t, c) => t + (c.remote_balance || 0), 0);
+    const htlcs = htlcTotals(channels.flatMap(c => c.pending_payments || []));
+
     return {
       confirmed,
       active,
       commit,
+      inbound,
+      inbound_active,
+      htlc_count: htlcs.count,
+      htlc_tokens: htlcs.tokens,
     };
   }
 }

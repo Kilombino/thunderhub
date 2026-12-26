@@ -13,6 +13,7 @@ import { offers } from './offers';
 import { splicings } from './splicings';
 import { automation } from './automation';
 import { live } from './live';
+import { htlcs } from './htlcs';
 
 export const en = {
   common,
@@ -30,6 +31,7 @@ export const en = {
   splicings,
   automation,
   live,
+  htlcs,
 };
 
 export type Messages = typeof en;

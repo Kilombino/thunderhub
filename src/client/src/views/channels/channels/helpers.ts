@@ -27,6 +27,7 @@ export const defaultHiddenColumns = [
   'partnerMinHtlc',
   'inflightLocal',
   'inflightRemote',
+  'announces517',
   'proportionalBars',
   'activityBars',
 ];
@@ -34,7 +35,7 @@ export const defaultHiddenColumns = [
 // Columns added after users could already save their column choice. They
 // start hidden for everyone: a saved list that predates them gets them added
 // once, and from then on the user's own choice is kept.
-export const optInColumns = ['inflightLocal', 'inflightRemote'];
+export const optInColumns = ['inflightLocal', 'inflightRemote', 'announces517'];
 
 export const withOptInColumns = (
   hidden: string[],

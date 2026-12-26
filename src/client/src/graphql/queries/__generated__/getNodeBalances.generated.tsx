@@ -23,6 +23,10 @@ export type GetNodeBalancesQuery = {
       active: string;
       commit: string;
       pending: string;
+      inbound: string;
+      inbound_active: string;
+      htlc_count: number;
+      htlc_tokens: string;
     };
   };
 };
@@ -40,6 +44,10 @@ export const GetNodeBalancesDocument = gql`
         active
         commit
         pending
+        inbound
+        inbound_active
+        htlc_count
+        htlc_tokens
       }
     }
   }

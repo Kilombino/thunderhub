@@ -14,6 +14,7 @@ import {
   OpenChannelParams,
   OpenOrCloseChannel,
   PendingChannel,
+  PendingHtlc,
   SingleChannel,
   UpdateRoutingFeesParams,
 } from './channels.types';
@@ -29,6 +30,8 @@ import {
 } from './channel-metadata.types';
 import { ChannelMetadataService } from './channel-metadata.service';
 import { NoteOwnerService } from './note-owner.service';
+import { listPendingHtlcs } from './htlcs.helpers';
+import { SpliceService } from '../splice/splice.service';
 
 function toAssetField(ac: {
   assetId: string;
@@ -58,6 +61,7 @@ export class ChannelsResolver {
     private nodeService: NodeService,
     private fetchService: FetchService,
     private tapdNodeService: TapdNodeService,
+    private spliceService: SpliceService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -117,17 +121,52 @@ export class ChannelsResolver {
       (assetChannels || []).map(ac => [ac.channelPoint, ac])
     );
 
+    // Connected peers' features (init message), for peer_inflight_cap.
+    const [peers] = await toWithError(this.nodeService.getPeers(id));
+    const featuresOf = new Map<string, { bit: number }[]>(
+      ((peers as any)?.peers || []).map((p: any) => [
+        p.public_key,
+        p.features || [],
+      ])
+    );
+
     return channels.map(channel => {
       const channelPoint = `${channel.transaction_id}:${channel.transaction_vout}`;
       const asset = assetByChannelPoint.get(channelPoint);
       return {
         ...channel,
+        peer_features: featuresOf.get(channel.partner_public_key) || null,
         partner_fee_info: { localKey: public_key },
         channel_age: getChannelAge(channel.id, current_block_height),
         partner_node_info: { publicKey: channel.partner_public_key },
         ...(asset ? { asset: toAssetField(asset) } : {}),
       };
     });
+  }
+
+  /** Every HTLC in flight on every channel, soonest to expire first. */
+  @Query(() => [PendingHtlc])
+  async getPendingHtlcs(@CurrentUser() { id }: UserId) {
+    const { current_block_height } = await this.nodeService.getWalletInfo(id);
+    const { channels } = await this.nodeService.getChannels(id);
+    // A forward can name its other channel by the id it had before a
+    // splice: LND's splice fields know each channel's first id.
+    const aliases = new Map<string, string>();
+    const [status] = await toWithError(this.spliceService.getStatus(id));
+    for (const c of status?.channels || []) {
+      if (c.original_id && c.id && c.original_id !== c.id) {
+        aliases.set(c.original_id, c.id);
+      }
+    }
+    return listPendingHtlcs(channels as any, current_block_height, aliases).map(
+      h => ({
+        ...h,
+        partner_node_info: { publicKey: h.partner_public_key },
+        counterpart_node_info: h.counterpart_public_key
+          ? { publicKey: h.counterpart_public_key }
+          : null,
+      })
+    );
   }
 
   @Query(() => [ClosedChannel])

@@ -85,6 +85,7 @@ export const channels: PartialMessages['channels'] = {
     proportional: 'Proporcional',
     inflightOurs: 'Nuestro',
     inflightPeers: 'Del par',
+    announces517: 'Anuncia 517',
     activity: 'Actividad',
     closedSince: 'Cerrado hace',
     closeType: 'Tipo de cierre',
@@ -100,6 +101,11 @@ export const channels: PartialMessages['channels'] = {
   },
   inflightCap: {
     unlimited: 'Sin límite',
+    yes: 'Sí',
+    no: 'No',
+    unknown: '?',
+    featureTooltip:
+      'Si el par pone el bit de función 516/517: sube el límite en vuelo al tamaño nuevo tras un splice (dos reconexiones). Del mensaje init mientras está conectado; si no, de su anuncio de nodo.',
     lowTooltip:
       'Este límite en vuelo ({cap} sats) es menor que el tamaño del canal ({capacity} sats), así que un pago que lo supere no encuentra ruta. Después de un splice, una reconexión con el par suele subirlo.',
   },

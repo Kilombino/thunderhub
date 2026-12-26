@@ -16,6 +16,7 @@ export const nav = {
     forwards: 'Forwards',
     chain: 'Chain',
     splicings: 'Splicings',
+    htlcs: 'HTLCs in flight',
     offers: 'BOLT12 offers',
     automation: 'Automation',
     tools: 'Tools',
@@ -43,6 +44,11 @@ export const nav = {
   bar: {
     balance: 'Balance',
     lightning: 'Lightning',
+    outbound: 'Outbound',
+    inbound: 'Inbound',
+    outboundTooltip: 'What you can send: your side of every channel',
+    inboundTooltip:
+      "What you can receive: the peers' side of every channel ({active} in active channels)",
     onchain: 'On-chain',
     pending: 'pending',
     channels: 'Channels',

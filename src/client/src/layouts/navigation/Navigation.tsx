@@ -14,6 +14,7 @@ import {
   Scaling,
   Bot,
   Gift,
+  Hourglass,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useConfigState } from '../../context/ConfigContext';
@@ -65,6 +66,7 @@ const TRANS = '/transactions';
 const FORWARDS = '/forwards';
 const CHAIN_TRANS = '/chain';
 const SPLICINGS = '/splicings';
+const HTLCS = '/htlcs';
 const OFFERS = '/offers';
 const AUTOMATION = '/automation';
 const TOOLS = '/tools';
@@ -94,6 +96,7 @@ const mainNav: NavItem[] = [
   { title: 'nav.items.forwards', link: FORWARDS, icon: GitPullRequest },
   { title: 'nav.items.chain', link: CHAIN_TRANS, icon: LinkIcon },
   { title: 'nav.items.splicings', link: SPLICINGS, icon: Scaling },
+  { title: 'nav.items.htlcs', link: HTLCS, icon: Hourglass },
   { title: 'nav.items.offers', link: OFFERS, icon: Gift },
   { title: 'nav.items.automation', link: AUTOMATION, icon: Bot },
   { title: 'nav.items.tools', link: TOOLS, icon: Shield },
