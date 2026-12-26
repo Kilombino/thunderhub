@@ -24,6 +24,11 @@ export class PrepareCoinControlChannelInput {
   base_fee_mtokens?: string;
   @Field({ nullable: true, description: 'Routing fee rate in ppm' })
   routing_fee_rate?: number;
+  @Field({
+    nullable: true,
+    description: 'Change type of this open (p2wpkh or p2tr); empty: Settings',
+  })
+  change_type?: string;
 }
 
 @ObjectType()

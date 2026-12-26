@@ -22,12 +22,23 @@ export class FeeBumpResolver {
     @CurrentUser() { id }: UserId,
     @Args('transaction_id') transactionId: string,
     @Args('method', { description: 'rbf or cpfp' }) method: string,
-    @Args('fee_rate', { type: () => Float }) feeRate: number
+    @Args('fee_rate', { type: () => Float }) feeRate: number,
+    @Args('change_type', {
+      nullable: true,
+      description: 'CPFP: type of the child output; empty: Settings',
+    })
+    changeType?: string
   ) {
     if (method !== 'rbf' && method !== 'cpfp') {
       throw new Error('method must be rbf or cpfp');
     }
-    return this.feeBumpService.prepare(id, transactionId, method, feeRate);
+    return this.feeBumpService.prepare(
+      id,
+      transactionId,
+      method,
+      feeRate,
+      changeType
+    );
   }
 
   @Mutation(() => FeeBumpResult)

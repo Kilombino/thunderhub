@@ -99,7 +99,10 @@ export class CoinControlService implements OnModuleDestroy {
     const { utxos } = await to<{
       utxos: (WalletUtxo & { output_script: string })[];
     }>(getUtxos({ lnd }));
-    const changeType = await this.walletSettings.changeType(accountId);
+    const changeType = await this.walletSettings.changeType(
+      accountId,
+      input.change_type
+    );
     // No coins ticked: pick them automatically, still at the exact fee rate.
     const { selected } = outpoints.length
       ? selectUtxos(utxos, outpoints, channel_size)

@@ -9,6 +9,9 @@ import {
   usePrepareChainSendMutation,
 } from '@/graphql/mutations/__generated__/chainSend.generated';
 import { ChainSendInput } from '@/graphql/types';
+import { chainSendInput } from './chainSend.helpers';
+
+export { chainSendInput };
 import { getErrorContent } from '@/utils/error';
 import { getLocale, t } from '@/i18n';
 import { ChangeRow, FullAddress, ReviewRow } from './ChangeAddress';
@@ -86,11 +89,23 @@ export const ChainSendReview: FC<{
         </span>
       </ReviewRow>
       <ReviewRow label={t('change.send.inputs')}>
-        <span className="font-mono">
-          {t('change.send.inputsDetail', {
-            count: p.inputs.length,
-            total: n(p.input_total),
-          })}
+        <span className="flex flex-col items-start gap-0.5 font-mono sm:items-end">
+          <span>
+            {t('change.send.inputsDetail', {
+              count: p.inputs.length,
+              total: n(p.input_total),
+            })}
+          </span>
+          {p.inputs.map(i => (
+            <span
+              key={`${i.transaction_id}:${i.transaction_vout}`}
+              className="text-[10px] text-muted-foreground"
+              data-review-coin={`${i.transaction_id}:${i.transaction_vout}`}
+            >
+              {i.transaction_id.slice(0, 8)}…{i.transaction_id.slice(-8)}:
+              {i.transaction_vout} · {n(i.tokens)}
+            </span>
+          ))}
         </span>
       </ReviewRow>
       <ChangeRow
@@ -132,27 +147,6 @@ export const ChainSendReview: FC<{
   </div>
 );
 
-/** The send the on-chain forms describe: fee rate (decimals) or target. */
-export const chainSendInput = ({
-  address,
-  sendAll,
-  tokens,
-  type,
-  amount,
-}: {
-  address: string;
-  sendAll: boolean;
-  tokens: number;
-  type: string;
-  amount: number;
-}): ChainSendInput => ({
-  address: address.trim(),
-  ...(sendAll ? { send_all: true } : { tokens }),
-  ...(type === 'target'
-    ? { target_confirmations: Math.round(amount) }
-    : { fee_rate: amount }),
-});
-
 /**
  * The fee the form's send would pay, asked of the server (the same
  * planning prepareChainSend signs, nothing leased), a moment after the
@@ -187,7 +181,16 @@ export const ChainSendFeeHint: FC<{
   hint: ReturnType<typeof useChainSendEstimate>;
 }> = ({ hint }) => {
   if (hint.pending) return <>(…)</>;
-  if (!hint.estimate) return null;
+  if (!hint.estimate) {
+    return hint.error ? (
+      <span
+        className="text-orange-600 dark:text-orange-400"
+        data-testid="send-fee-error"
+      >
+        ({hint.error})
+      </span>
+    ) : null;
+  }
   return (
     <span data-testid="send-fee-estimate">
       (~

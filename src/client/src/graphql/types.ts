@@ -368,6 +368,8 @@ export type ChainSendEstimate = {
 
 export type ChainSendInput = {
   address: Scalars['String']['input'];
+  /** Change type of this send (p2wpkh or p2tr); empty: Settings */
+  change_type?: InputMaybe<Scalars['String']['input']>;
   /** Fee rate in sat/vB, decimals allowed */
   fee_rate?: InputMaybe<Scalars['Float']['input']>;
   /** Coin control: spend exactly these coins */
@@ -1162,6 +1164,7 @@ export type MutationPrepareCoinControlChannelArgs = {
 };
 
 export type MutationPrepareFeeBumpArgs = {
+  change_type?: InputMaybe<Scalars['String']['input']>;
   fee_rate: Scalars['Float']['input'];
   method: Scalars['String']['input'];
   transaction_id: Scalars['String']['input'];
@@ -1595,6 +1598,8 @@ export type Policy = {
 
 export type PrepareCoinControlChannelInput = {
   base_fee_mtokens?: InputMaybe<Scalars['String']['input']>;
+  /** Change type of this open (p2wpkh or p2tr); empty: Settings */
+  change_type?: InputMaybe<Scalars['String']['input']>;
   /** Channel capacity in sats */
   channel_size: Scalars['Float']['input'];
   /** On-chain fee rate in sat/vB (decimals allowed) */

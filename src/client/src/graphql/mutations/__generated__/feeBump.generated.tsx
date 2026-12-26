@@ -7,6 +7,7 @@ export type PrepareFeeBumpMutationVariables = Types.Exact<{
   transaction_id: Types.Scalars['String']['input'];
   method: Types.Scalars['String']['input'];
   fee_rate: Types.Scalars['Float']['input'];
+  change_type?: Types.InputMaybe<Types.Scalars['String']['input']>;
 }>;
 
 export type PrepareFeeBumpMutation = {
@@ -56,11 +57,13 @@ export const PrepareFeeBumpDocument = gql`
     $transaction_id: String!
     $method: String!
     $fee_rate: Float!
+    $change_type: String
   ) {
     prepareFeeBump(
       transaction_id: $transaction_id
       method: $method
       fee_rate: $fee_rate
+      change_type: $change_type
     ) {
       id
       method
@@ -99,6 +102,7 @@ export type PrepareFeeBumpMutationFn = Apollo.MutationFunction<
  *      transaction_id: // value for 'transaction_id'
  *      method: // value for 'method'
  *      fee_rate: // value for 'fee_rate'
+ *      change_type: // value for 'change_type'
  *   },
  * });
  */

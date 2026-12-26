@@ -1,4 +1,5 @@
 export const change = {
+  typeChoice: 'Cambio a',
   label: 'Cambio',
   none: 'Sin cambio (sale todo)',
   newAddress: 'dirección nueva de tu cartera',
@@ -19,6 +20,17 @@ export const change = {
     saved: 'Tipo de cambio guardado',
     lndNote:
       'Las transacciones que monta LND por su cuenta siguen con lo que elige LND (P2TR): aperturas en modo "LND" (desde 1 sat/vB), barridos de canales cerrados y los swaps de Kiloswap. El cambio de un splice-in lo pone Lightning Fork (P2WPKH en esta versión).',
+  },
+  coins: {
+    toggle: 'Elegir monedas (control de monedas)',
+    help: 'Solo se gastan las monedas marcadas. Con "Enviar todo" salen todas ellas, menos la comisión. Sin marcar ninguna: ThunderHub elige monedas confirmadas, las más grandes primero.',
+    selected: '{count} monedas · {total} sats marcadas',
+    none: 'Ninguna marcada: se eligen solas',
+    empty: 'No hay monedas en la cartera.',
+    unconfirmed: 'sin confirmar',
+    confs: '{count} conf.',
+    clear: 'Desmarcar',
+    spent: 'Monedas que se gastan',
   },
   send: {
     review: 'Revisar',

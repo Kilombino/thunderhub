@@ -20,7 +20,11 @@ import {
   usePrepareFeeBumpMutation,
 } from '@/graphql/mutations/__generated__/feeBump.generated';
 import { getErrorContent } from '@/utils/error';
-import { FullAddress } from '@/components/chainChange/ChangeAddress';
+import {
+  ChangeTypeToggle,
+  FullAddress,
+  useChangeTypeChoice,
+} from '@/components/chainChange/ChangeAddress';
 import { getLocale, useTranslation } from '@/i18n';
 
 type PendingTx =
@@ -46,6 +50,7 @@ export const FeeBumpDialog = ({
   const [method, setMethod] = useState<'rbf' | 'cpfp'>('cpfp');
   const [rateText, setRateText] = useState('');
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [changeType, setChangeType] = useChangeTypeChoice();
 
   useEffect(() => {
     if (!transaction) return;
@@ -180,6 +185,10 @@ export const FeeBumpDialog = ({
               )}
             </div>
 
+            {method === 'cpfp' && (
+              <ChangeTypeToggle value={changeType} onChange={setChangeType} />
+            )}
+
             <Button
               disabled={!validRate || preparing}
               onClick={() =>
@@ -188,6 +197,9 @@ export const FeeBumpDialog = ({
                     transaction_id: transaction.id,
                     method,
                     fee_rate: rate,
+                    ...(method === 'cpfp' && changeType
+                      ? { change_type: changeType }
+                      : {}),
                   },
                 })
               }

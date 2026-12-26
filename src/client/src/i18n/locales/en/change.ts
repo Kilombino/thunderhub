@@ -1,4 +1,5 @@
 export const change = {
+  typeChoice: 'Change to',
   label: 'Change',
   none: 'No change (everything goes out)',
   newAddress: 'new address of your wallet',
@@ -19,6 +20,17 @@ export const change = {
     saved: 'Change type saved',
     lndNote:
       'Transactions that LND builds by itself keep LND\'s own choice (P2TR): "LND" mode channel opens (from 1 sat/vB), sweeps of closed channels and the swaps of Kiloswap. The change of a splice in is made by Lightning Fork (P2WPKH in this version).',
+  },
+  coins: {
+    toggle: 'Choose coins (coin control)',
+    help: 'Only the ticked coins are spent. With "Send all", all of them go, minus the fee. None ticked: ThunderHub picks confirmed coins, largest first.',
+    selected: '{count} coins · {total} sats ticked',
+    none: 'None ticked: chosen automatically',
+    empty: 'No coins in the wallet.',
+    unconfirmed: 'unconfirmed',
+    confs: '{count} conf.',
+    clear: 'Clear',
+    spent: 'Coins spent',
   },
   send: {
     review: 'Review',

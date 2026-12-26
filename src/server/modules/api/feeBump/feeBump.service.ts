@@ -214,7 +214,8 @@ export class FeeBumpService implements OnModuleDestroy {
     accountId: string,
     transactionId: string,
     method: 'rbf' | 'cpfp',
-    rate: number
+    rate: number,
+    requestedChangeType?: string | null
   ): Promise<FeeBumpProposal> {
     const { lnd, transactions, utxos, rawById } = await this.load(accountId);
     const parent = transactions.find(t => t.id === transactionId);
@@ -305,7 +306,10 @@ export class FeeBumpService implements OnModuleDestroy {
     // A sender's fee is unknown when its inputs are not ours: count it as 0,
     // which overpays a little rather than falling short.
     const parentFee = fee ?? 0;
-    const changeType = await this.walletSettings.changeType(accountId);
+    const changeType = await this.walletSettings.changeType(
+      accountId,
+      requestedChangeType
+    );
     const plan = planCpfp({
       parentVsize: read.vsize,
       parentFee,

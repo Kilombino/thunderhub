@@ -1,4 +1,6 @@
-import { FC, ReactNode } from 'react';
+import { FC, ReactNode, useState } from 'react';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useGetWalletSettingsQuery } from '@/graphql/queries/__generated__/getWalletSettings.generated';
 import { Badge } from '@/components/ui/badge';
 import { t, TranslationKey } from '@/i18n';
 import { getLocale } from '@/i18n';
@@ -11,7 +13,11 @@ export const addressTypeLabel = (type?: string | null) =>
     `change.type.${TYPES.includes(type || '') ? type : 'unknown'}` as TranslationKey
   );
 
-export const AddressTypeBadge: FC<{ type?: string | null }> = ({ type }) => (
+export const AddressTypeBadge: FC<{
+  type?: string | null;
+  /** bc1q / bc1p only */
+  short?: boolean;
+}> = ({ type, short }) => (
   <Badge
     variant="outline"
     data-address-type={type || 'unknown'}
@@ -23,7 +29,11 @@ export const AddressTypeBadge: FC<{ type?: string | null }> = ({ type }) => (
           : ''
     }
   >
-    {addressTypeLabel(type)}
+    {short && type === 'p2wpkh'
+      ? 'bc1q'
+      : short && type === 'p2tr'
+        ? 'bc1p'
+        : addressTypeLabel(type)}
   </Badge>
 );
 
@@ -84,4 +94,40 @@ export const ChangeRow: FC<{
       <span className="text-muted-foreground">{t('change.none')}</span>
     )}
   </ReviewRow>
+);
+
+/**
+ * The change type for one operation: bc1q or bc1p, starting from the
+ * Settings value. Returns [value, setValue]; value is null until the
+ * settings are read.
+ */
+export const useChangeTypeChoice = () => {
+  const { data } = useGetWalletSettingsQuery();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const value = chosen || data?.getWalletSettings.change_type || null;
+  return [value, setChosen] as const;
+};
+
+export const ChangeTypeToggle: FC<{
+  value: string | null;
+  onChange: (value: string) => void;
+}> = ({ value, onChange }) => (
+  <div
+    className="flex items-center justify-between gap-2"
+    data-testid="change-type-toggle"
+  >
+    <span className="text-xs font-medium text-muted-foreground">
+      {t('change.typeChoice')}
+    </span>
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      value={value || ''}
+      onValueChange={v => v && onChange(v)}
+    >
+      <ToggleGroupItem value="p2wpkh">bc1q</ToggleGroupItem>
+      <ToggleGroupItem value="p2tr">bc1p</ToggleGroupItem>
+    </ToggleGroup>
+  </div>
 );

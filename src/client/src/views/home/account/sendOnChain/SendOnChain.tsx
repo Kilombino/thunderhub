@@ -7,6 +7,12 @@ import {
   useChainSend,
   useChainSendEstimate,
 } from '@/components/chainChange/ChainSendReview';
+import { CoinPicker, pickedCoins } from '@/components/chainChange/CoinPicker';
+import {
+  ChangeTypeToggle,
+  useChangeTypeChoice,
+} from '@/components/chainChange/ChangeAddress';
+import { useGetUtxosQuery } from '@/graphql/queries/__generated__/getUtxos.generated';
 import { useBitcoinFees } from '../../../../hooks/UseBitcoinFees';
 import { Price } from '../../../../components/price/Price';
 import { useConfigState } from '../../../../context/ConfigContext';
@@ -28,6 +34,14 @@ export const SendOnChainCard = ({ setOpen }: { setOpen: () => void }) => {
   const [type, setType] = useState(dontShow || !fetchFees ? 'fee' : 'none');
   const [amount, setAmount] = useState(0);
   const [sendAll, setSendAll] = useState(false);
+  // Coin control: the ticked coins, and this send's change type.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [changeType, setChangeType] = useChangeTypeChoice();
+  const { data: coinData } = useGetUtxosQuery({
+    fetchPolicy: 'cache-first',
+    skip: picked.size === 0,
+  });
+  const coins = pickedCoins(coinData?.getUtxos || [], picked);
   const [customFee, setCustomFee] = useState(false);
 
   const canSend = address !== '' && (sendAll || tokens > 0) && amount > 0;
@@ -44,7 +58,7 @@ export const SendOnChainCard = ({ setOpen }: { setOpen: () => void }) => {
   // What the send would really pay (the builder's own estimate), not a
   // guess at a typical size.
   const feeHint = useChainSendEstimate(
-    { address, sendAll, tokens, type, amount },
+    { address, sendAll, tokens, type, amount, coins, changeType },
     canSend
   );
   const feeEstimate = () => {
@@ -82,6 +96,11 @@ export const SendOnChainCard = ({ setOpen }: { setOpen: () => void }) => {
           onChange={e => setAddress(e.target.value)}
         />
       </div>
+
+      <Separator />
+
+      <CoinPicker picked={picked} onChange={setPicked} />
+      <ChangeTypeToggle value={changeType} onChange={setChangeType} />
 
       <Separator />
 
@@ -227,7 +246,15 @@ export const SendOnChainCard = ({ setOpen }: { setOpen: () => void }) => {
           className="w-full"
           onClick={() =>
             chainSend.review(
-              chainSendInput({ address, sendAll, tokens, type, amount })
+              chainSendInput({
+                address,
+                sendAll,
+                tokens,
+                type,
+                amount,
+                coins,
+                changeType,
+              })
             )
           }
         >

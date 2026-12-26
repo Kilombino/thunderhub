@@ -128,6 +128,11 @@ export class ChainSendInput {
     description: 'Coin control: spend exactly these coins',
   })
   outpoints?: ChainSendOutpointInput[];
+  @Field({
+    nullable: true,
+    description: 'Change type of this send (p2wpkh or p2tr); empty: Settings',
+  })
+  change_type?: string;
 }
 
 @ObjectType()

@@ -30,6 +30,21 @@ export const parseWalletSettings = (
   };
 };
 
+/**
+ * The change type of one operation: the one asked for, if valid, else the
+ * Settings one. An invalid request is refused rather than ignored.
+ */
+export const resolveChangeType = (
+  requested: string | null | undefined,
+  setting: ChangeType
+): ChangeType => {
+  if (requested == null || requested === '') return setting;
+  if (!isChangeType(requested)) {
+    throw new Error('The change type must be p2wpkh or p2tr');
+  }
+  return requested;
+};
+
 /** walletrpc.AddressType for NextAddr. */
 export const walletKitAddressType = (type: ChangeType) =>
   type === 'p2tr' ? 'TAPROOT_PUBKEY' : 'WITNESS_PUBKEY_HASH';

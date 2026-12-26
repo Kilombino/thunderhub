@@ -5,6 +5,7 @@ import {
   addressType,
   outputVbytes,
   parseWalletSettings,
+  resolveChangeType,
   sameNetwork,
   scriptType,
   walletKitAddressType,
@@ -77,5 +78,17 @@ describe('addresses', () => {
     expect(sameNetwork(REGTEST, REGTEST)).toBe(true);
     expect(sameNetwork(P2PKH, REGTEST)).toBe(false);
     expect(sameNetwork('nonsense', P2WPKH)).toBe(false);
+  });
+});
+
+describe('change type of one operation', () => {
+  it('takes the one asked for, else the Settings one', () => {
+    expect(resolveChangeType(undefined, 'p2wpkh')).toBe('p2wpkh');
+    expect(resolveChangeType('', 'p2tr')).toBe('p2tr');
+    expect(resolveChangeType('p2tr', 'p2wpkh')).toBe('p2tr');
+    expect(resolveChangeType('p2wpkh', 'p2tr')).toBe('p2wpkh');
+    expect(() => resolveChangeType('p2pkh', 'p2wpkh')).toThrow(
+      'p2wpkh or p2tr'
+    );
   });
 });

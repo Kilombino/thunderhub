@@ -12,6 +12,7 @@ import {
   addressType,
   isChangeType,
   parseWalletSettings,
+  resolveChangeType,
   walletKitAddressType,
 } from './walletSettings.helpers';
 
@@ -83,8 +84,15 @@ export class WalletSettingsService {
     return next;
   }
 
-  async changeType(accountId: string): Promise<ChangeType> {
-    return (await this.get(accountId)).change_type;
+  /** The Settings change type, or the one this operation asks for. */
+  async changeType(
+    accountId: string,
+    requested?: string | null
+  ): Promise<ChangeType> {
+    return resolveChangeType(
+      requested,
+      (await this.get(accountId)).change_type
+    );
   }
 
   /**

@@ -123,8 +123,10 @@ export class ChainSendService implements OnModuleDestroy {
       rate = rateFromEstimate(tokens_per_vbyte);
     }
 
-    const changeType: ChangeType =
-      await this.walletSettings.changeType(accountId);
+    const changeType: ChangeType = await this.walletSettings.changeType(
+      accountId,
+      input.change_type
+    );
     const reserve = await this.requiredReserve(lnd);
     const byOutpoint = new Map(utxos.map(u => [asOutpoint(u), u]));
     const chosen = (input.outpoints || []).map(o => {

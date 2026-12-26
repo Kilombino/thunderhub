@@ -5,11 +5,13 @@ export const PREPARE_FEE_BUMP = gql`
     $transaction_id: String!
     $method: String!
     $fee_rate: Float!
+    $change_type: String
   ) {
     prepareFeeBump(
       transaction_id: $transaction_id
       method: $method
       fee_rate: $fee_rate
+      change_type: $change_type
     ) {
       id
       method

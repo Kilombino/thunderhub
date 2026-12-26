@@ -342,6 +342,9 @@ type ChainSendEstimate {
 input ChainSendInput {
   address: String!
 
+  """Change type of this send (p2wpkh or p2tr); empty: Settings"""
+  change_type: String
+
   """Fee rate in sat/vB, decimals allowed"""
   fee_rate: Float
 
@@ -960,6 +963,8 @@ type Mutation {
   prepareChainSend(input: ChainSendInput!): ChainSendProposal!
   prepareCoinControlChannel(input: PrepareCoinControlChannelInput!): CoinControlChannelProposal!
   prepareFeeBump(
+    """CPFP: type of the child output; empty: Settings"""
+    change_type: String
     fee_rate: Float!
 
     """rbf or cpfp"""
@@ -1352,6 +1357,9 @@ type Policy {
 
 input PrepareCoinControlChannelInput {
   base_fee_mtokens: String
+
+  """Change type of this open (p2wpkh or p2tr); empty: Settings"""
+  change_type: String
 
   """Channel capacity in sats"""
   channel_size: Float!

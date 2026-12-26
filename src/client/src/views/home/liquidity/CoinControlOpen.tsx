@@ -14,7 +14,11 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { FullAddress } from '@/components/chainChange/ChangeAddress';
+import {
+  ChangeTypeToggle,
+  FullAddress,
+  useChangeTypeChoice,
+} from '@/components/chainChange/ChangeAddress';
 import { Price } from '@/components/price/Price';
 import { PeerSelect } from '@/components/select/specific/PeerSelect';
 import { shorten } from '@/components/generic/helpers';
@@ -63,6 +67,7 @@ type CoinControlOpenProps = {
  * the user approves the reviewed transaction.
  */
 export const CoinControlOpen = ({ closeCbk }: CoinControlOpenProps) => {
+  const [changeType, setChangeType] = useChangeTypeChoice();
   const { t } = useTranslation();
 
   const [isNewPeer, setIsNewPeer] = useState(true);
@@ -423,6 +428,8 @@ export const CoinControlOpen = ({ closeCbk }: CoinControlOpenProps) => {
 
       {feeRateValid && feeRate < 1 && <LowFeeWarning />}
 
+      <ChangeTypeToggle value={changeType} onChange={setChangeType} />
+
       <Separator />
 
       {/* Channel options */}
@@ -484,6 +491,7 @@ export const CoinControlOpen = ({ closeCbk }: CoinControlOpenProps) => {
                   transaction_vout: u.transaction_vout,
                 })),
                 is_private: isPrivate,
+                ...(changeType ? { change_type: changeType } : {}),
                 ...(routingFeeRate !== ''
                   ? { routing_fee_rate: Number(routingFeeRate) }
                   : {}),
