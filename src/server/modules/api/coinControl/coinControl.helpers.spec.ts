@@ -227,6 +227,16 @@ describe('planFunding', () => {
   it('refuses coins that do not cover amount and fee', () => {
     expect(() => planFunding([p2wpkh(1_000_005)], 1_000_000, 1)).toThrow();
   });
+
+  it('weighs P2WPKH change at 31 vB, 12 less than P2TR', () => {
+    const p2tr = planFunding([p2wpkh(6_999_844)], 1_000_000, 1);
+    const bc1q = planFunding([p2wpkh(6_999_844)], 1_000_000, 1, 31);
+    // 10.5 + 68 + 43 + 31 = 152.5 -> 153 vB
+    expect(bc1q.vsize).toBe(153);
+    expect(p2tr.vsize - bc1q.vsize).toBe(12);
+    expect(bc1q.fee).toBe(154);
+    expect(bc1q.change).toBe(6_999_844 - 1_000_000 - 154);
+  });
 });
 
 describe('autoSelectUtxos', () => {

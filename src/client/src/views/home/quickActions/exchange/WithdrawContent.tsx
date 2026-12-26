@@ -25,6 +25,11 @@ import { usePayMutation } from '../../../../graphql/mutations/__generated__/pay.
 import { PayRequest } from '../../../../graphql/types';
 import { LnPay } from '../lnurl/LnPay';
 import { Price, getPrice } from '../../../../components/price/Price';
+import {
+  ChainSendReview,
+  chainSendInput,
+  useChainSend,
+} from '@/components/chainChange/ChainSendReview';
 import { useBitcoinFees } from '../../../../hooks/UseBitcoinFees';
 import { useConfigState } from '../../../../context/ConfigContext';
 import { usePriceState } from '../../../../context/PriceContext';
@@ -441,18 +446,11 @@ const OnchainSendStep = ({
   const [amount, setAmount] = useState(0);
   const [sendAll, setSendAll] = useState(false);
   const [customFee, setCustomFee] = useState(false);
-  const [confirming, setConfirming] = useState(false);
 
   const canSend = address !== '' && (sendAll || tokens > 0) && amount > 0;
 
-  const [payAddress, { loading }] = usePayAddressMutation({
-    onError: error => toast.error(getErrorContent(error)),
-    onCompleted: () => {
-      toast.success(t('wallet.sendOnChain.paymentSent'));
-      onClose();
-    },
-    refetchQueries: ['GetNodeInfo', 'GetBalances'],
-  });
+  const chainSend = useChainSend(() => onClose());
+  const loading = chainSend.preparing;
 
   useEffect(() => {
     if (type === 'none' && amount === 0) {
@@ -465,20 +463,6 @@ const OnchainSendStep = ({
       return <>(~{t('wallet.sendOnChain.blocksCount', { count: amount })})</>;
     return <>(~{format({ amount: amount * 223 })})</>;
   };
-
-  const typeAmount = () => {
-    switch (type) {
-      case 'none':
-      case 'fee':
-        return { fee: amount };
-      case 'target':
-        return { target: amount };
-      default:
-        return {};
-    }
-  };
-
-  const tokenAmount = sendAll ? { sendAll } : { tokens };
 
   const feeSpeeds = [
     { label: t('wallet.fees.fastest'), value: fast },
@@ -630,74 +614,30 @@ const OnchainSendStep = ({
         )}
       </div>
 
-      {!confirming ? (
+      {chainSend.proposal ? (
+        <ChainSendReview
+          proposal={chainSend.proposal}
+          sending={chainSend.sending}
+          onBack={chainSend.back}
+          onSend={chainSend.send}
+        />
+      ) : (
         <Button
           variant="outline"
           disabled={!canSend || loading}
           className="w-full"
-          onClick={() => setConfirming(true)}
+          onClick={() =>
+            chainSend.review(
+              chainSendInput({ address, sendAll, tokens, type, amount })
+            )
+          }
         >
-          {t('wallet.sendOnChain.send')}
+          {loading ? (
+            <Loader2 className="animate-spin" size={16} />
+          ) : (
+            t('change.send.review')
+          )}
         </Button>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <div className="divide-y divide-border rounded border border-border text-xs">
-            <div className="flex items-center justify-between px-3 py-2">
-              <span className="text-muted-foreground">
-                {t('wallet.sendOnChain.amount')}
-              </span>
-              <span className="font-medium">
-                {sendAll ? (
-                  t('wallet.sendOnChain.all')
-                ) : (
-                  <Price amount={tokens} />
-                )}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-3 py-2">
-              <span className="text-muted-foreground">
-                {t('wallet.sendOnChain.address')}
-              </span>
-              <span className="max-w-50 truncate font-mono text-[11px] font-medium">
-                {address}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-3 py-2">
-              <span className="text-muted-foreground">
-                {t('wallet.sendOnChain.fee')}
-              </span>
-              <span className="font-medium">
-                {type === 'target'
-                  ? t('wallet.sendOnChain.blocksCount', { count: amount })
-                  : `${amount} sats/vB`}
-              </span>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={() => setConfirming(false)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button
-              className="flex-1"
-              disabled={!canSend || loading}
-              onClick={() =>
-                payAddress({
-                  variables: { address, ...typeAmount(), ...tokenAmount },
-                })
-              }
-            >
-              {loading ? (
-                <Loader2 className="animate-spin" size={16} />
-              ) : (
-                t('wallet.sendOnChain.confirmSend')
-              )}
-            </Button>
-          </div>
-        </div>
       )}
     </div>
   );

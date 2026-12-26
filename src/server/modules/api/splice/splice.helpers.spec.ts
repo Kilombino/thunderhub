@@ -278,7 +278,37 @@ describe('splice helpers', () => {
         lock_depth: 6,
         destination_is_ours: true,
         refusal_code: null,
+        change_type: null,
       });
+    });
+
+    it('reads the change type a node says it will use', () => {
+      expect(mapSpliceEstimate({ change_type: 'p2wkh' }).change_type).toBe(
+        'p2wpkh'
+      );
+      expect(mapSpliceEstimate({ change_type: 'p2tr' }).change_type).toBe(
+        'p2tr'
+      );
+      expect(mapSpliceEstimate({}).change_type).toBe(null);
+    });
+  });
+
+  describe('change type of a splice', () => {
+    const input = {
+      channel_point: `${TXID}:0`,
+      direction: 'in',
+      amount: 10000,
+    };
+    it('asks for the change type in the settings', () => {
+      expect(buildSpliceRequest(input, true, 'p2wpkh').change_type).toBe(
+        'SPLICE_CHANGE_P2WKH'
+      );
+      expect(buildSpliceRequest(input, true, 'p2tr').change_type).toBe(
+        'SPLICE_CHANGE_P2TR'
+      );
+    });
+    it('leaves it out without settings', () => {
+      expect(buildSpliceRequest(input)).not.toHaveProperty('change_type');
     });
   });
 

@@ -18,6 +18,7 @@ export const ESTIMATE_SPLICE = gql`
       lock_depth
       destination_is_ours
       refusal_code
+      change_type
     }
   }
 `;

@@ -193,6 +193,12 @@ export class SpliceEstimate {
   destination_is_ours: boolean;
   @Field({ nullable: true, description: 'Why the splice is not possible' })
   refusal_code: string | null;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'p2wpkh or p2tr: the change type the node says it will use; null when the node can not be told (Lightning Fork up to .24.9 always uses P2WPKH)',
+  })
+  change_type: string | null;
 }
 
 @ObjectType()
@@ -217,6 +223,24 @@ export class SpliceResult {
       'No signed, broadcast or aborted update arrived in time; the splice may still go on',
   })
   timed_out: boolean;
+  @Field(() => [SpliceWalletOutput], {
+    nullable: true,
+    description:
+      'Outputs of the splice transaction that go to this wallet (change of a splice in, or funds moved out to it)',
+  })
+  wallet_outputs?: SpliceWalletOutput[];
+}
+
+@ObjectType()
+export class SpliceWalletOutput {
+  @Field()
+  address: string;
+  @Field({ nullable: true })
+  type?: string;
+  @Field()
+  tokens: number;
+  @Field(() => Int)
+  vout: number;
 }
 
 @ObjectType()

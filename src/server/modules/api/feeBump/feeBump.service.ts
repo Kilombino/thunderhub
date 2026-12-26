@@ -5,7 +5,6 @@ import { randomUUID } from 'crypto';
 import {
   AuthenticatedLnd,
   broadcastChainTransaction,
-  createChainAddress,
   deleteChainTransaction,
   getChainTransactions,
   getUtxos,
@@ -13,7 +12,13 @@ import {
   signPsbt,
   unlockUtxo,
 } from 'lightning';
-import { Psbt, Transaction, address as btcAddress } from 'bitcoinjs-lib';
+import { Psbt, Transaction } from 'bitcoinjs-lib';
+import { WalletSettingsService } from '../walletSettings/walletSettings.service';
+import {
+  addressScript,
+  addressType,
+  outputVbytes,
+} from '../walletSettings/walletSettings.helpers';
 import { NodeService } from '../../node/node.service';
 import { MempoolService } from '../../mempool/mempool.service';
 import { SpliceService } from '../splice/splice.service';
@@ -60,6 +65,7 @@ type Utxo = {
   tokens: number;
   address_format?: string;
   output_script: string;
+  address?: string;
 };
 
 type Lock = { id: string; transaction_id: string; transaction_vout: number };
@@ -73,14 +79,6 @@ type Session = {
   label: string;
   locks: Lock[];
   timer: NodeJS.Timeout;
-};
-
-const segwitScript = (addr: string): Buffer => {
-  const { version, data } = btcAddress.fromBech32(addr);
-  return Buffer.concat([
-    Buffer.from([version === 0 ? 0x00 : 0x50 + version, data.length]),
-    data,
-  ]);
 };
 
 /** Output `vout` of a raw transaction: its script and value. */
@@ -98,6 +96,7 @@ export class FeeBumpService implements OnModuleDestroy {
     private nodeService: NodeService,
     private mempoolService: MempoolService,
     private spliceService: SpliceService,
+    private walletSettings: WalletSettingsService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -290,6 +289,11 @@ export class FeeBumpService implements OnModuleDestroy {
         original_fee: fee,
         original_rate: roundRate(fee / read.vsize),
         wallet_output: plan.change,
+        // RBF keeps the same change output, only smaller.
+        wallet_address: change.address,
+        wallet_address_type: change.address
+          ? addressType(change.address)
+          : undefined,
       };
     }
 
@@ -301,6 +305,7 @@ export class FeeBumpService implements OnModuleDestroy {
     // A sender's fee is unknown when its inputs are not ours: count it as 0,
     // which overpays a little rather than falling short.
     const parentFee = fee ?? 0;
+    const changeType = await this.walletSettings.changeType(accountId);
     const plan = planCpfp({
       parentVsize: read.vsize,
       parentFee,
@@ -309,6 +314,7 @@ export class FeeBumpService implements OnModuleDestroy {
         input.address_format ||
         scriptFormat(Buffer.from(input.output_script, 'hex')),
       targetRate: rate,
+      outputVbytes: outputVbytes(changeType),
     });
 
     const locks: Lock[] = [];
@@ -325,9 +331,7 @@ export class FeeBumpService implements OnModuleDestroy {
         transaction_id: input.transaction_id,
         transaction_vout: input.transaction_vout,
       });
-      const { address } = await to<{ address: string }>(
-        createChainAddress({ lnd, format: 'p2tr' })
-      );
+      const { address } = await this.walletSettings.newAddress(lnd, changeType);
       const packet = new Psbt();
       packet.addInput({
         hash: input.transaction_id,
@@ -339,7 +343,7 @@ export class FeeBumpService implements OnModuleDestroy {
         },
       });
       packet.addOutput({
-        script: segwitScript(address),
+        script: addressScript(address),
         value: plan.child_output,
       });
       const id = this.store({
@@ -363,6 +367,8 @@ export class FeeBumpService implements OnModuleDestroy {
         original_fee: parentFee,
         original_rate: plan.parent_rate,
         wallet_output: plan.child_output,
+        wallet_address: address,
+        wallet_address_type: changeType,
       };
     } catch (error) {
       for (const lock of locks) {

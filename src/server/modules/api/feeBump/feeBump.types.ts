@@ -65,6 +65,10 @@ export class FeeBumpProposal {
   original_rate: number;
   @Field({ description: 'Sats that go back to the wallet' })
   wallet_output: number;
+  @Field({ nullable: true, description: 'Address those sats go to' })
+  wallet_address?: string;
+  @Field({ nullable: true, description: 'p2wpkh, p2tr...' })
+  wallet_address_type?: string;
 }
 
 @ObjectType()

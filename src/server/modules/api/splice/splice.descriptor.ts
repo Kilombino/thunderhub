@@ -65,6 +65,16 @@ export const spliceDescriptor = {
         SpliceDirection: {
           values: { SPLICE_IN: 0, SPLICE_OUT: 1 },
         },
+        // Change of a splice in (lightning-fork, change_type): the node's
+        // default (P2WPKH), P2WPKH or P2TR. Older nodes ignore the field
+        // and use their own (P2WPKH up to .24.9).
+        SpliceChangeType: {
+          values: {
+            SPLICE_CHANGE_DEFAULT: 0,
+            SPLICE_CHANGE_P2WKH: 1,
+            SPLICE_CHANGE_P2TR: 2,
+          },
+        },
         ChannelPoint: {
           oneofs: {
             funding_txid: {
@@ -167,6 +177,7 @@ export const spliceDescriptor = {
             // Coin control for SPLICE_IN (lightning-fork, `lncli splice in
             // --utxo`): only these wallet coins are spent.
             outpoints: { rule: 'repeated', type: 'OutPoint', id: 8 },
+            change_type: { type: 'SpliceChangeType', id: 10 },
           },
         },
         EstimateSpliceResponse: {
@@ -186,6 +197,9 @@ export const spliceDescriptor = {
             lock_depth: { type: 'uint32', id: 13 },
             destination_is_ours: { type: 'bool', id: 14 },
             refusal_code: { type: 'string', id: 15 },
+            // "p2wkh" or "p2tr": the change the splice would make. Empty on
+            // nodes that can't be told the change type.
+            change_type: { type: 'string', id: 18 },
           },
         },
         SpliceChannelRequest: {
@@ -199,6 +213,7 @@ export const spliceDescriptor = {
             addr: { type: 'string', id: 7 },
             force_low_fee: { type: 'bool', id: 8 },
             outpoints: { rule: 'repeated', type: 'OutPoint', id: 9 },
+            change_type: { type: 'SpliceChangeType', id: 11 },
           },
         },
         SpliceUpdate: {

@@ -6,9 +6,14 @@ import { sortBy } from 'lodash';
 import {
   ChainAddressSend,
   ChainFeeBump,
+  ChainSendInput,
+  ChainSendProposal,
+  ChainSendResult,
   ChainTransaction,
   Utxo,
 } from './chain.types';
+import { ChainSendService } from './chainSend.service';
+import { spentByPending, withoutSpent } from './chainSend.helpers';
 import {
   WalletUtxo,
   cpfpBudget,
@@ -25,6 +30,7 @@ import { Inject } from '@nestjs/common';
 import { MempoolService } from '../../mempool/mempool.service';
 import { SpliceService } from '../splice/splice.service';
 import { toWithError } from '../../../utils/async';
+import { getLockedUtxos } from 'lightning';
 
 @Resolver()
 export class ChainResolver {
@@ -32,6 +38,7 @@ export class ChainResolver {
     private nodeService: NodeService,
     private mempoolService: MempoolService,
     private spliceService: SpliceService,
+    private chainSendService: ChainSendService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -167,10 +174,57 @@ export class ChainResolver {
     };
   }
 
+  /**
+   * The wallet's coins. Coins spent by an unconfirmed wallet transaction
+   * (a splice or send still in the mempool) or leased are left out even
+   * if LND lists them; that transaction's own change is kept.
+   */
   @Query(() => [Utxo])
   async getUtxos(@CurrentUser() { id }: UserId) {
-    const info = await this.nodeService.getUtxos(id);
-    return info?.utxos;
+    const lnd = this.nodeService.getAuthenticatedLnd(id);
+    const [info, [txs], [locked]] = await Promise.all([
+      this.nodeService.getUtxos(id),
+      toWithError(this.nodeService.getChainTransactions(id)),
+      toWithError(getLockedUtxos({ lnd }) as Promise<any>),
+    ]);
+    const utxos = info?.utxos || [];
+    const hidden = spentByPending(txs?.transactions || []);
+    // Leased coins (a splice or channel open being built) are not
+    // spendable either; LND leaves them out too.
+    for (const l of (locked as any)?.utxos || []) {
+      hidden.add(`${l.transaction_id}:${l.transaction_vout}`);
+    }
+    return withoutSpent(utxos, hidden);
+  }
+
+  /**
+   * An on-chain send built by ThunderHub: coins, fee and change (to an
+   * address of the type in the wallet settings) are shown first; nothing
+   * is signed until confirmChainSend.
+   */
+  @Mutation(() => ChainSendProposal)
+  async prepareChainSend(
+    @CurrentUser() { id }: UserId,
+    @Args('input') input: ChainSendInput
+  ) {
+    return this.chainSendService.prepare(id, input);
+  }
+
+  @Mutation(() => ChainSendResult)
+  async confirmChainSend(
+    @CurrentUser() { id }: UserId,
+    @Args('id') sendId: string,
+    @Args('dry_run', { nullable: true, defaultValue: false }) dryRun: boolean
+  ) {
+    return this.chainSendService.confirm(id, sendId, dryRun);
+  }
+
+  @Mutation(() => Boolean)
+  async cancelChainSend(
+    @CurrentUser() { id }: UserId,
+    @Args('id') sendId: string
+  ) {
+    return this.chainSendService.cancel(id, sendId);
   }
 
   @Mutation(() => String)

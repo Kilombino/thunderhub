@@ -1,4 +1,8 @@
 import { Psbt, Transaction } from 'bitcoinjs-lib';
+import {
+  outputVbytes,
+  scriptType,
+} from '../walletSettings/walletSettings.helpers';
 
 /** Lowest fee rate the XBT network relays. */
 export const MIN_FEE_RATE_SAT_VBYTE = 0.1;
@@ -62,15 +66,31 @@ export const WIDE_OUTPUT_VBYTES = 43;
 export const inputVbytes = (addressFormat?: string): number =>
   (addressFormat && INPUT_VBYTES[addressFormat]) || DEFAULT_INPUT_VBYTES;
 
-/** Estimated size of a signed transaction spending the given inputs. */
-export const estimateVsize = (
+/** P2WPKH outputs (bc1q change) */
+export const P2WPKH_OUTPUT_VBYTES = 31;
+
+/**
+ * Estimated size of a signed transaction spending the given inputs to
+ * outputs of the given sizes (vbytes each).
+ */
+export const estimateVsizeWith = (
   inputFormats: (string | undefined)[],
-  outputCount: number
+  outputSizes: number[]
 ): number =>
   Math.ceil(
     TX_OVERHEAD_VBYTES +
       inputFormats.reduce((sum, f) => sum + inputVbytes(f), 0) +
-      outputCount * WIDE_OUTPUT_VBYTES
+      outputSizes.reduce((sum, v) => sum + v, 0)
+  );
+
+/** Same, with every output counted as a wide (P2WSH/P2TR) one. */
+export const estimateVsize = (
+  inputFormats: (string | undefined)[],
+  outputCount: number
+): number =>
+  estimateVsizeWith(
+    inputFormats,
+    Array.from({ length: outputCount }, () => WIDE_OUTPUT_VBYTES)
   );
 
 /**
@@ -118,7 +138,9 @@ export const selectUtxos = (
 export const autoSelectUtxos = (
   utxos: WalletUtxo[],
   amount: number,
-  satPerVbyte: number
+  satPerVbyte: number,
+  changeVbytes: number = WIDE_OUTPUT_VBYTES,
+  mainVbytes: number = WIDE_OUTPUT_VBYTES
 ): { selected: WalletUtxo[]; total: number } => {
   const pool = utxos
     .filter(u => (u.confirmation_count || 0) > 0)
@@ -130,15 +152,15 @@ export const autoSelectUtxos = (
     total += utxo.tokens;
     const fee = Math.ceil(
       satPerVbyte *
-        estimateVsize(
+        estimateVsizeWith(
           selected.map(u => u.address_format),
-          2
+          [mainVbytes, changeVbytes]
         )
     );
     if (total >= amount + fee) return { selected, total };
   }
   throw new Error(
-    `Confirmed wallet coins (${total} sats) do not cover the channel amount (${amount} sats) plus fees`
+    `Confirmed wallet coins (${total} sats) do not cover the amount (${amount} sats) plus fees`
   );
 };
 
@@ -153,18 +175,20 @@ export const CHANGE_DUST_LIMIT = 330;
 export const planFunding = (
   inputs: Pick<WalletUtxo, 'tokens' | 'address_format'>[],
   amount: number,
-  satPerVbyte: number
+  satPerVbyte: number,
+  changeVbytes: number = WIDE_OUTPUT_VBYTES,
+  mainVbytes: number = WIDE_OUTPUT_VBYTES
 ): { fee: number; change: number; vsize: number } => {
   const total = inputs.reduce((sum, u) => sum + u.tokens, 0);
   const formats = inputs.map(u => u.address_format);
   // One extra sat keeps the signed transaction at or above the requested rate.
-  const withChange = estimateVsize(formats, 2);
+  const withChange = estimateVsizeWith(formats, [mainVbytes, changeVbytes]);
   const feeWithChange = Math.ceil(satPerVbyte * withChange) + 1;
   const change = total - amount - feeWithChange;
   if (change >= CHANGE_DUST_LIMIT) {
     return { fee: feeWithChange, change, vsize: withChange };
   }
-  const noChange = estimateVsize(formats, 1);
+  const noChange = estimateVsizeWith(formats, [mainVbytes]);
   const fee = total - amount;
   if (fee < Math.ceil(satPerVbyte * noChange) + 1) {
     throw new Error(
@@ -249,9 +273,9 @@ export const summarizeFundedPsbt = ({
     .reduce((sum, o) => sum + o.tokens, 0);
   const fee = input_total - output_total;
 
-  const estimated_vsize = estimateVsize(
+  const estimated_vsize = estimateVsizeWith(
     inputs.map(i => byOutpoint.get(asOutpoint(i))?.address_format),
-    outputs.length
+    packet.txOutputs.map(o => outputVbytes(scriptType(Buffer.from(o.script))))
   );
 
   return {

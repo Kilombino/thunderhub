@@ -22,6 +22,8 @@ export const PREPARE_FEE_BUMP = gql`
       original_fee
       original_rate
       wallet_output
+      wallet_address
+      wallet_address_type
     }
   }
 `;

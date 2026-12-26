@@ -23,7 +23,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useTranslation } from '@/i18n';
-import { CpfpDialog } from './CpfpDialog';
+import { FeeBumpDialog } from '../pending/FeeBumpDialog';
+import { useGetPendingChainTransactionsLazyQuery } from '../../../graphql/queries/__generated__/getPendingChainTransactions.generated';
 import { SpliceCell } from '../spliceText';
 
 type ChainTx = GetChainTransactionsQuery['getChainTransactions'][number];
@@ -31,7 +32,23 @@ type ChainTx = GetChainTransactionsQuery['getChainTransactions'][number];
 export const ChainTransactions = () => {
   const { t } = useTranslation();
   const chartColors = useChartColors();
-  const [bumping, setBumping] = useState<ChainTx | null>(null);
+  // CPFP from the list uses the same dialog as Pending transactions: the
+  // child is built here (any rate with decimals, change type from the
+  // settings) and LND only signs it.
+  const [bumpingId, setBumpingId] = useState<string | null>(null);
+  const [loadPending, { data: pendingData }] =
+    useGetPendingChainTransactionsLazyQuery({
+      fetchPolicy: 'network-only',
+      onError: error => toast.error(getErrorContent(error)),
+    });
+  const bumping =
+    (bumpingId &&
+      pendingData?.getPendingChainTransactions.find(p => p.id === bumpingId)) ||
+    null;
+  const setBumping = (tx: ChainTx | null) => {
+    setBumpingId(tx?.id || null);
+    if (tx) loadPending();
+  };
 
   const { loading, data } = useGetChainTransactionsQuery({
     onError: error => toast.error(getErrorContent(error)),
@@ -198,7 +215,7 @@ export const ChainTransactions = () => {
   return (
     <>
       <Table columns={columns} data={tableData} withSorting={true} />
-      <CpfpDialog transaction={bumping} onClose={() => setBumping(null)} />
+      <FeeBumpDialog transaction={bumping} onClose={() => setBumping(null)} />
     </>
   );
 };

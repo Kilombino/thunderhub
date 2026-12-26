@@ -6,7 +6,9 @@ import { fromJSON } from '@grpc/proto-loader';
 import { toWithError } from 'src/server/utils/async';
 import { NodeService } from '../../node/node.service';
 import { MempoolService, MempoolTx } from '../../mempool/mempool.service';
-import { getChainAddresses, getChainTransactions } from 'lightning';
+import { getChainAddresses, getChainTransactions, getUtxos } from 'lightning';
+import { WalletSettingsService } from '../walletSettings/walletSettings.service';
+import { addressType } from '../walletSettings/walletSettings.helpers';
 import { describePeer } from '../../../utils/peerLabels';
 import { chanIdToScid } from './splice.helpers';
 import {
@@ -36,6 +38,7 @@ import {
   SpliceTxDetails,
   SpliceResult,
   SpliceStatus,
+  SpliceWalletOutput,
 } from './splice.types';
 
 /** Same options the lightning package loads LND's own protos with. */
@@ -105,6 +108,7 @@ export class SpliceService {
   constructor(
     private nodeService: NodeService,
     private mempoolService: MempoolService,
+    private walletSettings: WalletSettingsService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -175,9 +179,50 @@ export class SpliceService {
     accountId: string,
     input: SpliceInput
   ): Promise<SpliceEstimate> {
-    const request = buildSpliceRequest(input);
+    const request = buildSpliceRequest(
+      input,
+      false,
+      await this.changeType(accountId)
+    );
     const res = await this.call<any>(accountId, 'EstimateSplice', request);
     return mapSpliceEstimate(res);
+  }
+
+  /** The change type in the wallet settings (none if they can't be read). */
+  private async changeType(accountId: string) {
+    try {
+      return (await this.walletSettings?.changeType(accountId)) || undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * The outputs of a splice transaction that belong to this wallet, from
+   * its coin list (the splice's own change is unconfirmed, so it can take
+   * a moment to show).
+   */
+  async walletOutputs(
+    accountId: string,
+    txid: string
+  ): Promise<SpliceWalletOutput[]> {
+    const lnd = this.nodeService.getAuthenticatedLnd(accountId);
+    for (let i = 0; i < 5; i++) {
+      const [res] = await toWithError(getUtxos({ lnd }) as Promise<any>);
+      const own = ((res as any)?.utxos || []).filter(
+        (u: any) => u.transaction_id === txid
+      );
+      if (own.length) {
+        return own.map((u: any) => ({
+          address: u.address,
+          type: addressType(u.address) || u.address_format,
+          tokens: u.tokens,
+          vout: u.transaction_vout,
+        }));
+      }
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    return [];
   }
 
   /**
@@ -188,7 +233,23 @@ export class SpliceService {
    * signed the remaining updates are only logged.
    */
   async splice(accountId: string, input: SpliceInput): Promise<SpliceResult> {
-    const request = buildSpliceRequest(input, true);
+    const result = await this.startSplice(accountId, input);
+    if (!result.txid || result.state === 'aborted') return result;
+    const [outputs] = await toWithError(
+      this.walletOutputs(accountId, result.txid)
+    );
+    return { ...result, wallet_outputs: outputs || [] };
+  }
+
+  private async startSplice(
+    accountId: string,
+    input: SpliceInput
+  ): Promise<SpliceResult> {
+    const request = buildSpliceRequest(
+      input,
+      true,
+      await this.changeType(accountId)
+    );
     const client = this.getClient(accountId);
 
     // One splice at a time on a channel: refuse here, with the details,

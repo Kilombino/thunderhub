@@ -4,7 +4,6 @@ import { Logger } from 'winston';
 import {
   AuthenticatedLnd,
   cancelPendingChannel,
-  createChainAddress,
   lockUtxo,
   fundPendingChannels,
   getUtxos,
@@ -28,7 +27,13 @@ import {
   transactionIdFromHex,
   transactionVsize,
 } from './coinControl.helpers';
-import { Psbt, address as btcAddress } from 'bitcoinjs-lib';
+import { Psbt } from 'bitcoinjs-lib';
+import { WalletSettingsService } from '../walletSettings/walletSettings.service';
+import {
+  ChangeType,
+  addressScript,
+  outputVbytes,
+} from '../walletSettings/walletSettings.helpers';
 import {
   CoinControlChannelProposal,
   CoinControlChannelResult,
@@ -37,17 +42,6 @@ import {
 
 /** LND drops a pending PSBT channel after 10 minutes; stay below that. */
 const SESSION_TTL_MS = 9 * 60 * 1000;
-/**
- * The output script of a segwit address (P2WSH funding, P2TR change), built
- * from the bech32 data so no elliptic-curve library is needed for P2TR.
- */
-const segwitScript = (addr: string): Buffer => {
-  const { version, data } = btcAddress.fromBech32(addr);
-  return Buffer.concat([
-    Buffer.from([version === 0 ? 0x00 : 0x50 + version, data.length]),
-    data,
-  ]);
-};
 const isPublicKey = (n: string) => /^0[23][0-9a-f]{64}$/i.test(n);
 
 type UtxoLock = Outpoint & { id: string };
@@ -59,6 +53,7 @@ type Session = {
   psbt?: string;
   locks: UtxoLock[];
   summary?: PsbtSummary;
+  change?: { address: string; type: ChangeType };
   timer?: NodeJS.Timeout;
 };
 
@@ -68,6 +63,7 @@ export class CoinControlService implements OnModuleDestroy {
 
   constructor(
     private nodeService: NodeService,
+    private walletSettings: WalletSettingsService,
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger
   ) {}
 
@@ -103,10 +99,16 @@ export class CoinControlService implements OnModuleDestroy {
     const { utxos } = await to<{
       utxos: (WalletUtxo & { output_script: string })[];
     }>(getUtxos({ lnd }));
+    const changeType = await this.walletSettings.changeType(accountId);
     // No coins ticked: pick them automatically, still at the exact fee rate.
     const { selected } = outpoints.length
       ? selectUtxos(utxos, outpoints, channel_size)
-      : autoSelectUtxos(utxos, channel_size, fee_rate);
+      : autoSelectUtxos(
+          utxos,
+          channel_size,
+          fee_rate,
+          outputVbytes(changeType)
+        );
 
     this.logger.info('Starting coin control channel open', {
       partner: publicKey,
@@ -149,9 +151,11 @@ export class CoinControlService implements OnModuleDestroy {
         tokens: channel.tokens,
         inputs: selected as (WalletUtxo & { output_script: string })[],
         feeRate: fee_rate,
+        changeType,
       });
       session.locks = funded.locks;
       session.psbt = funded.psbt;
+      session.change = funded.change;
 
       const summary = summarizeFundedPsbt({
         psbt: funded.psbt,
@@ -186,6 +190,7 @@ export class CoinControlService implements OnModuleDestroy {
     this.sessions.set(channel.id, session);
 
     const { summary } = session as Required<Session>;
+    const change = session.change;
 
     return {
       pending_channel_id: channel.id,
@@ -196,6 +201,8 @@ export class CoinControlService implements OnModuleDestroy {
       input_total: summary.input_total,
       channel_amount: summary.channel_amount,
       change: summary.change,
+      change_address: summary.change ? change?.address : undefined,
+      change_type: summary.change ? change?.type : undefined,
       fee: summary.fee,
       estimated_vsize: summary.estimated_vsize,
       estimated_fee_rate: summary.estimated_fee_rate,
@@ -304,7 +311,8 @@ export class CoinControlService implements OnModuleDestroy {
 
   /**
    * Builds the funding PSBT here: exactly the chosen coins, the channel output,
-   * change to a fresh P2TR address and the fee for the requested rate. LND's
+   * change to a fresh address of the type in the wallet settings (P2WPKH by
+   * default) and the fee for the requested rate. LND's
    * FundPsbt would raise any rate below 253 sat/kw to that floor (1.012
    * sat/vB); LND only signs this one (FinalizePsbt). The coins are leased so
    * nothing else spends them while the user reviews.
@@ -316,9 +324,20 @@ export class CoinControlService implements OnModuleDestroy {
       tokens: number;
       inputs: (WalletUtxo & { output_script: string })[];
       feeRate: number;
+      changeType: ChangeType;
     }
-  ): Promise<{ psbt: string; changeIndex: number; locks: UtxoLock[] }> {
-    const plan = planFunding(args.inputs, args.tokens, args.feeRate);
+  ): Promise<{
+    psbt: string;
+    changeIndex: number;
+    locks: UtxoLock[];
+    change?: { address: string; type: ChangeType };
+  }> {
+    const plan = planFunding(
+      args.inputs,
+      args.tokens,
+      args.feeRate,
+      outputVbytes(args.changeType)
+    );
 
     const locks: UtxoLock[] = [];
     try {
@@ -352,22 +371,26 @@ export class CoinControlService implements OnModuleDestroy {
       const outputs: { address: string; value: number; change: boolean }[] = [
         { address: args.address, value: args.tokens, change: false },
       ];
+      let change: { address: string; type: ChangeType } | undefined;
       if (plan.change > 0) {
-        const { address } = await to<{ address: string }>(
-          createChainAddress({ lnd, format: 'p2tr' })
-        );
-        outputs.push({ address, value: plan.change, change: true });
+        change = await this.walletSettings.newAddress(lnd, args.changeType);
+        outputs.push({
+          address: change.address,
+          value: plan.change,
+          change: true,
+        });
       }
       // Random output order, so the change is not always in the same place.
       if (outputs.length === 2 && Math.random() < 0.5) outputs.reverse();
       outputs.forEach(o =>
-        packet.addOutput({ script: segwitScript(o.address), value: o.value })
+        packet.addOutput({ script: addressScript(o.address), value: o.value })
       );
 
       return {
         psbt: packet.toHex(),
         changeIndex: outputs.findIndex(o => o.change),
         locks,
+        change,
       };
     } catch (error) {
       for (const lock of locks) {

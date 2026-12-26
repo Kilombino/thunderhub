@@ -13,6 +13,7 @@ import { offers } from './offers';
 import { splicings } from './splicings';
 import { automation } from './automation';
 import { live } from './live';
+import { change } from './change';
 import { htlcs } from './htlcs';
 
 export const en = {
@@ -31,6 +32,7 @@ export const en = {
   splicings,
   automation,
   live,
+  change,
   htlcs,
 };
 

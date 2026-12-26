@@ -351,6 +351,62 @@ export type ChainFeeBump = {
   transaction_vout: Scalars['Int']['output'];
 };
 
+export type ChainSendInput = {
+  address: Scalars['String']['input'];
+  /** Fee rate in sat/vB, decimals allowed */
+  fee_rate?: InputMaybe<Scalars['Float']['input']>;
+  /** Coin control: spend exactly these coins */
+  outpoints?: InputMaybe<Array<ChainSendOutpointInput>>;
+  /** Send every coin (or every chosen coin) */
+  send_all?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Without fee_rate: confirmation target for LND estimate */
+  target_confirmations?: InputMaybe<Scalars['Int']['input']>;
+  /** Sats to send (not with send_all) */
+  tokens?: InputMaybe<Scalars['Float']['input']>;
+};
+
+export type ChainSendInputCoin = {
+  __typename?: 'ChainSendInputCoin';
+  tokens: Scalars['Float']['output'];
+  transaction_id: Scalars['String']['output'];
+  transaction_vout: Scalars['Int']['output'];
+};
+
+export type ChainSendOutpointInput = {
+  transaction_id: Scalars['String']['input'];
+  transaction_vout: Scalars['Int']['input'];
+};
+
+export type ChainSendProposal = {
+  __typename?: 'ChainSendProposal';
+  address: Scalars['String']['output'];
+  address_type: Scalars['String']['output'];
+  amount: Scalars['Float']['output'];
+  /** Sats back to the wallet (0: no change) */
+  change: Scalars['Float']['output'];
+  change_address?: Maybe<Scalars['String']['output']>;
+  /** p2wpkh or p2tr */
+  change_type?: Maybe<Scalars['String']['output']>;
+  expires_at: Scalars['String']['output'];
+  fee: Scalars['Float']['output'];
+  fee_rate: Scalars['Float']['output'];
+  id: Scalars['String']['output'];
+  input_total: Scalars['Float']['output'];
+  inputs: Array<ChainSendInputCoin>;
+  requested_fee_rate: Scalars['Float']['output'];
+  /** What the wallet must keep for anchor channels */
+  reserve: Scalars['Float']['output'];
+  send_all: Scalars['Boolean']['output'];
+  vsize: Scalars['Int']['output'];
+};
+
+export type ChainSendResult = {
+  __typename?: 'ChainSendResult';
+  broadcast: Scalars['Boolean']['output'];
+  transaction?: Maybe<Scalars['String']['output']>;
+  transaction_id: Scalars['String']['output'];
+};
+
 export type ChainTransaction = {
   __typename?: 'ChainTransaction';
   block_id?: Maybe<Scalars['String']['output']>;
@@ -504,6 +560,10 @@ export type ClosedChannel = {
 export type CoinControlChannelProposal = {
   __typename?: 'CoinControlChannelProposal';
   change: Scalars['Float']['output'];
+  /** Where the change goes (a new address of the wallet) */
+  change_address?: Maybe<Scalars['String']['output']>;
+  /** p2wpkh or p2tr */
+  change_type?: Maybe<Scalars['String']['output']>;
   channel_amount: Scalars['Float']['output'];
   estimated_fee_rate: Scalars['Float']['output'];
   estimated_vsize: Scalars['Float']['output'];
@@ -713,6 +773,10 @@ export type FeeBumpProposal = {
   requested_rate: Scalars['Float']['output'];
   transaction_id: Scalars['String']['output'];
   vsize: Scalars['Int']['output'];
+  /** Address those sats go to */
+  wallet_address?: Maybe<Scalars['String']['output']>;
+  /** p2wpkh, p2tr... */
+  wallet_address_type?: Maybe<Scalars['String']['output']>;
   /** Sats that go back to the wallet */
   wallet_output: Scalars['Float']['output'];
 };
@@ -878,10 +942,12 @@ export type Mutation = {
   addPeer: Scalars['Boolean']['output'];
   bakeSuperMacaroon: SuperMacaroon;
   bumpChainTransactionFee: ChainFeeBump;
+  cancelChainSend: Scalars['Boolean']['output'];
   cancelCoinControlChannel: Scalars['Boolean']['output'];
   cancelFeeBump: Scalars['Boolean']['output'];
   claimBoltzTransaction: Scalars['String']['output'];
   closeChannel: OpenOrCloseChannel;
+  confirmChainSend: ChainSendResult;
   confirmCoinControlChannel: CoinControlChannelResult;
   confirmFeeBump: FeeBumpResult;
   createAddress: Scalars['String']['output'];
@@ -889,6 +955,7 @@ export type Mutation = {
   createInvoice: CreateInvoice;
   createMacaroon: CreateMacaroon;
   createOffer: CreateOfferResult;
+  createWalletReturnAddress: WalletAddress;
   deleteTelegramAlerts: Scalars['Boolean']['output'];
   executeTrade: ExecuteTradeResult;
   fetchLnUrl: LnUrlRequest;
@@ -902,6 +969,7 @@ export type Mutation = {
   openChannel: OpenOrCloseChannel;
   pay: Scalars['Boolean']['output'];
   payOffer: PayOfferResult;
+  prepareChainSend: ChainSendProposal;
   prepareCoinControlChannel: CoinControlChannelProposal;
   prepareFeeBump: FeeBumpProposal;
   public: PublicMutation;
@@ -911,6 +979,7 @@ export type Mutation = {
   saveTelegramAlerts: TelegramAlertsConfig;
   sendToAddress: ChainAddressSend;
   setOfferActive: Scalars['Boolean']['output'];
+  setWalletSettings: WalletSettings;
   simulateAutomation: Array<AutomationLogEntry>;
   spliceChannel: SpliceResult;
   taproot_assets: TaprootAssetsMutations;
@@ -939,6 +1008,10 @@ export type MutationBumpChainTransactionFeeArgs = {
   transaction_id: Scalars['String']['input'];
 };
 
+export type MutationCancelChainSendArgs = {
+  id: Scalars['String']['input'];
+};
+
 export type MutationCancelCoinControlChannelArgs = {
   pending_channel_id: Scalars['String']['input'];
 };
@@ -962,6 +1035,11 @@ export type MutationCloseChannelArgs = {
   id: Scalars['String']['input'];
   targetConfirmations?: InputMaybe<Scalars['Float']['input']>;
   tokensPerVByte?: InputMaybe<Scalars['Float']['input']>;
+};
+
+export type MutationConfirmChainSendArgs = {
+  dry_run?: InputMaybe<Scalars['Boolean']['input']>;
+  id: Scalars['String']['input'];
 };
 
 export type MutationConfirmCoinControlChannelArgs = {
@@ -1060,6 +1138,10 @@ export type MutationPayOfferArgs = {
   tokens?: InputMaybe<Scalars['Float']['input']>;
 };
 
+export type MutationPrepareChainSendArgs = {
+  input: ChainSendInput;
+};
+
 export type MutationPrepareCoinControlChannelArgs = {
   input: PrepareCoinControlChannelInput;
 };
@@ -1097,6 +1179,10 @@ export type MutationSendToAddressArgs = {
 export type MutationSetOfferActiveArgs = {
   active: Scalars['Boolean']['input'];
   offer_id: Scalars['String']['input'];
+};
+
+export type MutationSetWalletSettingsArgs = {
+  input: WalletSettingsInput;
 };
 
 export type MutationSimulateAutomationArgs = {
@@ -1590,6 +1676,7 @@ export type Query = {
   getTwofaSecret: TwofaResult;
   getUtxos: Array<Utxo>;
   getWalletInfo: Wallet;
+  getWalletSettings: WalletSettings;
   lightning: LightningQueries;
   node: CurrentNode;
   public: PublicQueries;
@@ -1766,6 +1853,8 @@ export type SpliceEstimate = {
   /** Amount used: the one asked for or the maximum */
   amount: Scalars['Float']['output'];
   anchor_reserve: Scalars['Float']['output'];
+  /** p2wpkh or p2tr: the change type the node says it will use; null when the node can not be told (Lightning Fork up to .24.9 always uses P2WPKH) */
+  change_type?: Maybe<Scalars['String']['output']>;
   destination_is_ours: Scalars['Boolean']['output'];
   /** Splice transaction fee, all paid by this node */
   fee: Scalars['Float']['output'];
@@ -1863,6 +1952,8 @@ export type SpliceResult = {
   /** No signed, broadcast or aborted update arrived in time; the splice may still go on */
   timed_out: Scalars['Boolean']['output'];
   txid?: Maybe<Scalars['String']['output']>;
+  /** Outputs of the splice transaction that go to this wallet (change of a splice in, or funds moved out to it) */
+  wallet_outputs?: Maybe<Array<SpliceWalletOutput>>;
 };
 
 export type SpliceStatus = {
@@ -1893,6 +1984,14 @@ export type SpliceTxDetails = {
   remote_delta: Scalars['Float']['output'];
   /** pending, locked or the outcome LND gives */
   state: Scalars['String']['output'];
+};
+
+export type SpliceWalletOutput = {
+  __typename?: 'SpliceWalletOutput';
+  address: Scalars['String']['output'];
+  tokens: Scalars['Float']['output'];
+  type?: Maybe<Scalars['String']['output']>;
+  vout: Scalars['Int']['output'];
 };
 
 export type SuperMacaroon = {
@@ -2379,6 +2478,24 @@ export type Wallet = {
   is_walletrpc_enabled: Scalars['Boolean']['output'];
   is_watchtowerrpc_enabled: Scalars['Boolean']['output'];
   is_wtclientrpc_enabled: Scalars['Boolean']['output'];
+};
+
+export type WalletAddress = {
+  __typename?: 'WalletAddress';
+  address: Scalars['String']['output'];
+  /** p2wpkh or p2tr */
+  type: Scalars['String']['output'];
+};
+
+export type WalletSettings = {
+  __typename?: 'WalletSettings';
+  /** Address type of the change of every transaction ThunderHub builds: p2wpkh (default) or p2tr */
+  change_type: Scalars['String']['output'];
+};
+
+export type WalletSettingsInput = {
+  /** p2wpkh or p2tr */
+  change_type?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type WithdrawRequest = {

@@ -26,6 +26,7 @@ export type EstimateSpliceQuery = {
     lock_depth: number;
     destination_is_ours: boolean;
     refusal_code?: string | null;
+    change_type?: string | null;
   };
 };
 
@@ -47,6 +48,7 @@ export const EstimateSpliceDocument = gql`
       lock_depth
       destination_is_ours
       refusal_code
+      change_type
     }
   }
 `;

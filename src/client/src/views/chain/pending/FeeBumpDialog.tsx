@@ -20,6 +20,7 @@ import {
   usePrepareFeeBumpMutation,
 } from '@/graphql/mutations/__generated__/feeBump.generated';
 import { getErrorContent } from '@/utils/error';
+import { FullAddress } from '@/components/chainChange/ChangeAddress';
 import { getLocale, useTranslation } from '@/i18n';
 
 type PendingTx =
@@ -227,7 +228,20 @@ export const FeeBumpDialog = ({
                 {sats(proposal.original_fee)} · {proposal.original_rate} sat/vB
               </Row>
               <Row label={t('chain.bump.walletOutput')}>
-                {sats(proposal.wallet_output)}
+                {proposal.wallet_address ? (
+                  <FullAddress
+                    address={proposal.wallet_address}
+                    type={proposal.wallet_address_type}
+                    tokens={proposal.wallet_output}
+                    note={
+                      proposal.method === 'rbf'
+                        ? t('change.bump.rbfKeeps')
+                        : t('change.newAddress')
+                    }
+                  />
+                ) : (
+                  sats(proposal.wallet_output)
+                )}
               </Row>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -273,7 +287,7 @@ const Row = ({
   label: string;
   children: React.ReactNode;
 }) => (
-  <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+  <div className="flex items-start justify-between gap-2 px-2 py-1.5">
     <span className="text-muted-foreground">{label}</span>
     <span className="text-right font-mono">{children}</span>
   </div>

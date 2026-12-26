@@ -22,6 +22,11 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { getTransactionLink } from '@/components/generic/helpers';
 import { useEstimateSpliceLazyQuery } from '@/graphql/queries/__generated__/estimateSplice.generated';
 import { useSpliceChannelMutation } from '@/graphql/mutations/__generated__/spliceChannel.generated';
+import { useCreateWalletReturnAddressMutation } from '@/graphql/mutations/__generated__/walletSettings.generated';
+import {
+  FullAddress,
+  addressTypeLabel,
+} from '@/components/chainChange/ChangeAddress';
 import { SpliceInput } from '@/graphql/types';
 import { getErrorContent } from '@/utils/error';
 import { getLocale, t } from '@/i18n';
@@ -77,6 +82,16 @@ export const SpliceForm: FC<{
   const [forceLowFee, setForceLowFee] = useState(false);
   // Coin control for a splice-in: only the marked coins are spent.
   const [marked, setMarked] = useState<Set<string>>(new Set());
+  // Splice out to this wallet: a new address of the change type in the
+  // settings, made once, shown in the review and passed to the splice.
+  const [returnAddress, setReturnAddress] = useState<{
+    address: string;
+    type: string;
+  } | null>(null);
+  const [createReturnAddress, { loading: creatingAddress }] =
+    useCreateWalletReturnAddressMutation({
+      onError: error => toast.error(getErrorContent(error)),
+    });
 
   const { data: utxoData, loading: loadingCoins } = useGetUtxosQuery({
     fetchPolicy: 'network-only',
@@ -180,15 +195,27 @@ export const SpliceForm: FC<{
       onError: showError,
     });
 
-  // An estimate only counts for the input it was made for.
+  // Splice out to this wallet: the input with the new address (see below).
+  const toOwnWallet =
+    direction === 'out' && !address.trim() && !channel.close_address;
+  const confirmInput =
+    built.input && toOwnWallet && returnAddress
+      ? { ...built.input, address: returnAddress.address }
+      : built.input;
+  const confirmKey = confirmInput ? JSON.stringify(confirmInput) : '';
+
+  // An estimate only counts for the input it was made for (with or
+  // without the wallet address a splice out goes to).
+  const estimatedKey = JSON.stringify(variables?.input);
   const result =
-    estimateData && JSON.stringify(variables?.input) === inputKey
+    estimateData && (estimatedKey === inputKey || estimatedKey === confirmKey)
       ? estimateData.estimateSplice
       : null;
 
   const [splice, { data: spliceData, loading: splicing }] =
     useSpliceChannelMutation({
-      refetchQueries: ['GetSpliceStatus', 'GetChannels'],
+      // GetUtxos too: the coins this splice spends must leave every list.
+      refetchQueries: ['GetSpliceStatus', 'GetChannels', 'GetUtxos'],
       onCompleted: () => setStep('result'),
       onError: error => {
         setStep('form');
@@ -213,15 +240,37 @@ export const SpliceForm: FC<{
     estimate({ variables: { input: built.input } });
   };
 
+  // Funds moved out with no address go to a new wallet address of the
+  // settings' type (unless the channel only pays its close address): made
+  // once, estimated again with it so the figures are those of the real
+  // transaction, shown in the review and passed to the splice.
+  const handleReview = async () => {
+    if (toOwnWallet && built.input) {
+      let made = returnAddress;
+      if (!made) {
+        const res = await createReturnAddress();
+        made = res.data?.createWalletReturnAddress || null;
+        if (!made) return;
+        setReturnAddress(made);
+      }
+      await estimate({
+        variables: { input: { ...built.input, address: made.address } },
+      });
+    }
+    setStep('confirm');
+  };
+
   const handleConfirm = () => {
-    if (!built.input || !proceed) return;
-    splice({ variables: { input: built.input } });
+    if (!confirmInput || !proceed) return;
+    splice({ variables: { input: confirmInput } });
   };
 
   const destination =
     direction === 'out' && address.trim()
       ? address.trim()
-      : t('splice.confirm.ownWallet');
+      : toOwnWallet && returnAddress
+        ? returnAddress.address
+        : t('splice.confirm.ownWallet');
 
   if (step === 'result' && spliceData) {
     const res = spliceData.spliceChannel;
@@ -267,6 +316,16 @@ export const SpliceForm: FC<{
               {reasonText(res.reason, res.reason_from_peer)}
             </InfoRow>
           )}
+          {!aborted &&
+            (res.wallet_outputs || []).map(o => (
+              <InfoRow key={o.vout} label={t('change.splice.walletOutputs')}>
+                <FullAddress
+                  address={o.address}
+                  type={o.type}
+                  tokens={o.tokens}
+                />
+              </InfoRow>
+            ))}
         </div>
         <Button variant="outline" onClick={() => onDone?.()}>
           {t('splice.form.close')}
@@ -275,7 +334,7 @@ export const SpliceForm: FC<{
     );
   }
 
-  if (step === 'confirm' && result && built.input) {
+  if (step === 'confirm' && result && confirmInput) {
     const amount = result.amount.toLocaleString(getLocale());
     const text =
       direction === 'in'
@@ -313,6 +372,38 @@ export const SpliceForm: FC<{
           <InfoRow label={t('splice.estimate.local')}>
             {formatSats(channel.local_balance)} → {formatSats(result.new_local)}
           </InfoRow>
+          {direction === 'out' && (
+            <InfoRow
+              label={
+                channel.close_address && !address.trim()
+                  ? t('change.splice.destinationClose')
+                  : t('change.splice.destinationWallet')
+              }
+            >
+              {toOwnWallet && returnAddress ? (
+                <FullAddress
+                  address={returnAddress.address}
+                  type={returnAddress.type}
+                  note={t('change.newAddress')}
+                />
+              ) : (
+                <span className="break-all font-mono text-[11px]">
+                  {address.trim() || channel.close_address}
+                </span>
+              )}
+            </InfoRow>
+          )}
+          {direction === 'in' && (
+            <InfoRow label={t('change.label')}>
+              <span className="text-[11px]" data-testid="splice-change-note">
+                {result.change_type
+                  ? t('change.splice.changeByNode', {
+                      type: addressTypeLabel(result.change_type),
+                    })
+                  : t('change.splice.changeByNodeUnknownType')}
+              </span>
+            </InfoRow>
+          )}
         </div>
         <div className="flex items-start gap-2 rounded border border-orange-500/40 p-2 text-xs text-orange-600 dark:text-orange-400">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
@@ -638,7 +729,10 @@ export const SpliceForm: FC<{
               ? t('splice.estimate.feeNoteOut')
               : t('splice.estimate.feeNoteIn')}
           </p>
-          <Button disabled={!proceed} onClick={() => setStep('confirm')}>
+          <Button disabled={!proceed || creatingAddress} onClick={handleReview}>
+            {creatingAddress ? (
+              <Loader2 className="mr-1 size-4 animate-spin" />
+            ) : null}
             {t('splice.form.review')}
           </Button>
         </>

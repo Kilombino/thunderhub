@@ -18,6 +18,13 @@ export type SpliceChannelMutation = {
     reason?: string | null;
     reason_from_peer: boolean;
     timed_out: boolean;
+    wallet_outputs?: Array<{
+      __typename?: 'SpliceWalletOutput';
+      address: string;
+      type?: string | null;
+      tokens: number;
+      vout: number;
+    }> | null;
   };
 };
 
@@ -31,6 +38,12 @@ export const SpliceChannelDocument = gql`
       reason
       reason_from_peer
       timed_out
+      wallet_outputs {
+        address
+        type
+        tokens
+        vout
+      }
     }
   }
 `;

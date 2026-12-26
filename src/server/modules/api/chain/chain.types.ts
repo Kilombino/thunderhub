@@ -1,4 +1,4 @@
-import { Field, Int, ObjectType } from '@nestjs/graphql';
+import { Field, Float, InputType, Int, ObjectType } from '@nestjs/graphql';
 import { SpliceTxDetails } from '../splice/splice.types';
 
 @ObjectType()
@@ -92,4 +92,96 @@ export class ChainAddressSend {
   isOutgoing: boolean;
   @Field({ nullable: true })
   tokens: number;
+}
+
+@InputType()
+export class ChainSendOutpointInput {
+  @Field()
+  transaction_id: string;
+  @Field(() => Int)
+  transaction_vout: number;
+}
+
+@InputType()
+export class ChainSendInput {
+  @Field()
+  address: string;
+  @Field({ nullable: true, description: 'Sats to send (not with send_all)' })
+  tokens?: number;
+  @Field({
+    nullable: true,
+    description: 'Send every coin (or every chosen coin)',
+  })
+  send_all?: boolean;
+  @Field(() => Float, {
+    nullable: true,
+    description: 'Fee rate in sat/vB, decimals allowed',
+  })
+  fee_rate?: number;
+  @Field(() => Int, {
+    nullable: true,
+    description: 'Without fee_rate: confirmation target for LND estimate',
+  })
+  target_confirmations?: number;
+  @Field(() => [ChainSendOutpointInput], {
+    nullable: true,
+    description: 'Coin control: spend exactly these coins',
+  })
+  outpoints?: ChainSendOutpointInput[];
+}
+
+@ObjectType()
+export class ChainSendInputCoin {
+  @Field()
+  transaction_id: string;
+  @Field(() => Int)
+  transaction_vout: number;
+  @Field()
+  tokens: number;
+}
+
+@ObjectType()
+export class ChainSendProposal {
+  @Field()
+  id: string;
+  @Field()
+  address: string;
+  @Field()
+  address_type: string;
+  @Field()
+  amount: number;
+  @Field()
+  send_all: boolean;
+  @Field(() => [ChainSendInputCoin])
+  inputs: ChainSendInputCoin[];
+  @Field()
+  input_total: number;
+  @Field()
+  fee: number;
+  @Field(() => Int)
+  vsize: number;
+  @Field(() => Float)
+  fee_rate: number;
+  @Field(() => Float)
+  requested_fee_rate: number;
+  @Field({ description: 'Sats back to the wallet (0: no change)' })
+  change: number;
+  @Field({ nullable: true })
+  change_address?: string;
+  @Field({ nullable: true, description: 'p2wpkh or p2tr' })
+  change_type?: string;
+  @Field({ description: 'What the wallet must keep for anchor channels' })
+  reserve: number;
+  @Field()
+  expires_at: string;
+}
+
+@ObjectType()
+export class ChainSendResult {
+  @Field()
+  transaction_id: string;
+  @Field()
+  broadcast: boolean;
+  @Field({ nullable: true })
+  transaction?: string;
 }

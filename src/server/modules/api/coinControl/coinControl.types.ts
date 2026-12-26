@@ -54,6 +54,13 @@ export class CoinControlChannelProposal {
   channel_amount: number;
   @Field()
   change: number;
+  @Field({
+    nullable: true,
+    description: 'Where the change goes (a new address of the wallet)',
+  })
+  change_address?: string;
+  @Field({ nullable: true, description: 'p2wpkh or p2tr' })
+  change_type?: string;
   @Field()
   fee: number;
   @Field()

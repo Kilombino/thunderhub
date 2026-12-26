@@ -15,6 +15,8 @@ export const PREPARE_COIN_CONTROL_CHANNEL = gql`
       input_total
       channel_amount
       change
+      change_address
+      change_type
       fee
       estimated_vsize
       estimated_fee_rate

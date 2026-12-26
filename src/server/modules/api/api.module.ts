@@ -29,6 +29,7 @@ import { SpliceModule } from './splice/splice.module';
 import { FeeBumpModule } from './feeBump/feeBump.module';
 import { TelegramAlertsModule } from './telegramAlerts/telegramAlerts.module';
 import { AutomationModule } from './automation/automation.module';
+import { WalletSettingsModule } from './walletSettings/walletSettings.module';
 
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { AutomationModule } from './automation/automation.module';
     OffersModule,
     SpliceModule,
     FeeBumpModule,
+    WalletSettingsModule,
     TelegramAlertsModule,
     AutomationModule,
   ],

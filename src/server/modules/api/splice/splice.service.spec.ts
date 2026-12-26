@@ -6,6 +6,9 @@ jest.mock('../../mempool/mempool.service', () => ({
   MempoolService: class {},
 }));
 jest.mock('../../../utils/peerLabels', () => ({ describePeer: jest.fn() }));
+jest.mock('../walletSettings/walletSettings.service', () => ({
+  WalletSettingsService: class {},
+}));
 
 import { SpliceService } from './splice.service';
 

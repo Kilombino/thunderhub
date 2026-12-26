@@ -24,6 +24,8 @@ export type PrepareFeeBumpMutation = {
     original_fee: number;
     original_rate: number;
     wallet_output: number;
+    wallet_address?: string | null;
+    wallet_address_type?: string | null;
   };
 };
 
@@ -71,6 +73,8 @@ export const PrepareFeeBumpDocument = gql`
       original_fee
       original_rate
       wallet_output
+      wallet_address
+      wallet_address_type
     }
   }
 `;

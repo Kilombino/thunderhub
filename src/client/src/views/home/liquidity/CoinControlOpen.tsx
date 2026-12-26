@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { FullAddress } from '@/components/chainChange/ChangeAddress';
 import { Price } from '@/components/price/Price';
 import { PeerSelect } from '@/components/select/specific/PeerSelect';
 import { shorten } from '@/components/generic/helpers';
@@ -196,7 +197,16 @@ export const CoinControlOpen = ({ closeCbk }: CoinControlOpenProps) => {
           </Row>
           <Row label={t('coinControl.review.change')}>
             {proposal.change > 0 ? (
-              <Price amount={proposal.change} />
+              <span className="flex flex-col items-end gap-1">
+                <Price amount={proposal.change} />
+                {proposal.change_address && (
+                  <FullAddress
+                    address={proposal.change_address}
+                    type={proposal.change_type}
+                    note={t('change.newAddress')}
+                  />
+                )}
+              </span>
             ) : (
               t('coinControl.review.noChange')
             )}

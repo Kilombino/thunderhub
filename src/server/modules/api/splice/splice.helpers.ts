@@ -223,6 +223,7 @@ export type RpcSpliceRequest = {
   addr: string;
   force_low_fee?: boolean;
   outpoints?: { txid_str: string; output_index: number }[];
+  change_type?: 'SPLICE_CHANGE_P2WKH' | 'SPLICE_CHANGE_P2TR';
 };
 
 /** The most coins one splice may spend (lightning-fork's limit). */
@@ -307,7 +308,8 @@ export const spliceInProgressMessage = (pending: {
  */
 export const buildSpliceRequest = (
   input: SpliceInput,
-  withForce = false
+  withForce = false,
+  changeType?: 'p2wpkh' | 'p2tr'
 ): RpcSpliceRequest => {
   const channel_point = parseChannelPoint(input.channel_point);
 
@@ -351,6 +353,11 @@ export const buildSpliceRequest = (
   );
   if (outpoints.length) request.outpoints = outpoints;
 
+  if (changeType) {
+    request.change_type =
+      changeType === 'p2tr' ? 'SPLICE_CHANGE_P2TR' : 'SPLICE_CHANGE_P2WKH';
+  }
+
   return request;
 };
 
@@ -370,6 +377,14 @@ type RpcEstimate = {
   lock_depth?: number;
   destination_is_ours?: boolean;
   refusal_code?: string;
+  change_type?: string;
+};
+
+/** The node's name for a change type, as the wallet settings name it. */
+export const spliceChangeType = (value?: string | null): string | null => {
+  if (value === 'p2wkh' || value === 'p2wpkh') return 'p2wpkh';
+  if (value === 'p2tr') return 'p2tr';
+  return null;
 };
 
 export const mapSpliceEstimate = (res: RpcEstimate): SpliceEstimate => ({
@@ -388,6 +403,7 @@ export const mapSpliceEstimate = (res: RpcEstimate): SpliceEstimate => ({
   lock_depth: toNumber(res.lock_depth),
   destination_is_ours: !!res.destination_is_ours,
   refusal_code: orNull(res.refusal_code),
+  change_type: spliceChangeType(res.change_type),
 });
 
 type RpcSpliceUpdate = {

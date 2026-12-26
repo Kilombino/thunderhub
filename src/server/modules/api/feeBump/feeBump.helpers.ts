@@ -1,7 +1,8 @@
 import { Transaction } from 'bitcoinjs-lib';
 import {
   CHANGE_DUST_LIMIT,
-  estimateVsize,
+  WIDE_OUTPUT_VBYTES,
+  estimateVsizeWith,
 } from '../coinControl/coinControl.helpers';
 
 /**
@@ -164,12 +165,15 @@ export const planCpfp = ({
   inputValue,
   inputFormat,
   targetRate,
+  outputVbytes = WIDE_OUTPUT_VBYTES,
 }: {
   parentVsize: number;
   parentFee: number;
   inputValue: number;
   inputFormat?: string;
   targetRate: number;
+  /** Size of the child's one output (the new wallet address) */
+  outputVbytes?: number;
 }): CpfpPlan => {
   const error = validateBumpRate(targetRate);
   if (error) throw new Error(error);
@@ -181,7 +185,7 @@ export const planCpfp = ({
   }
   // One vB over the estimate: a signed taproot child measured 112 vB where
   // the estimate says 111, which left the package just under the target.
-  const child_vsize = estimateVsize([inputFormat], 1) + 1;
+  const child_vsize = estimateVsizeWith([inputFormat], [outputVbytes]) + 1;
   // One extra sat keeps the package at or above the requested rate.
   const needed =
     Math.ceil(targetRate * (parentVsize + child_vsize) - parentFee) + 1;

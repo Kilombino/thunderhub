@@ -324,6 +324,67 @@ type ChainFeeBump {
   transaction_vout: Int!
 }
 
+input ChainSendInput {
+  address: String!
+
+  """Fee rate in sat/vB, decimals allowed"""
+  fee_rate: Float
+
+  """Coin control: spend exactly these coins"""
+  outpoints: [ChainSendOutpointInput!]
+
+  """Send every coin (or every chosen coin)"""
+  send_all: Boolean
+
+  """Without fee_rate: confirmation target for LND estimate"""
+  target_confirmations: Int
+
+  """Sats to send (not with send_all)"""
+  tokens: Float
+}
+
+type ChainSendInputCoin {
+  tokens: Float!
+  transaction_id: String!
+  transaction_vout: Int!
+}
+
+input ChainSendOutpointInput {
+  transaction_id: String!
+  transaction_vout: Int!
+}
+
+type ChainSendProposal {
+  address: String!
+  address_type: String!
+  amount: Float!
+
+  """Sats back to the wallet (0: no change)"""
+  change: Float!
+  change_address: String
+
+  """p2wpkh or p2tr"""
+  change_type: String
+  expires_at: String!
+  fee: Float!
+  fee_rate: Float!
+  id: String!
+  input_total: Float!
+  inputs: [ChainSendInputCoin!]!
+  requested_fee_rate: Float!
+
+  """What the wallet must keep for anchor channels"""
+  reserve: Float!
+  send_all: Boolean!
+  vsize: Int!
+}
+
+type ChainSendResult {
+  broadcast: Boolean!
+  transaction: String
+  transaction_id: String!
+}
+
 type ChainTransaction {
   block_id: String
   confirmation_count: Float
@@ -465,6 +526,12 @@ type ClosedChannel {
 
 type CoinControlChannelProposal {
   change: Float!
+
+  """Where the change goes (a new address of the wallet)"""
+  change_address: String
+
+  """p2wpkh or p2tr"""
+  change_type: String
   channel_amount: Float!
   estimated_fee_rate: Float!
   estimated_vsize: Float!
@@ -669,6 +736,12 @@ type FeeBumpProposal {
   transaction_id: String!
   vsize: Int!
 
+  """Address those sats go to"""
+  wallet_address: String
+
+  """p2wpkh, p2tr..."""
+  wallet_address_type: String
+
   """Sats that go back to the wallet"""
   wallet_output: Float!
 }
@@ -832,10 +905,12 @@ type Mutation {
     fee_rate: Float!
     transaction_id: String!
   ): ChainFeeBump!
+  cancelChainSend(id: String!): Boolean!
   cancelCoinControlChannel(pending_channel_id: String!): Boolean!
   cancelFeeBump(id: String!): Boolean!
   claimBoltzTransaction(destination: String!, fee: Float!, id: String!, lockupAddress: String!, preimage: String!, privateKey: String!, redeem: String!): String!
   closeChannel(forceClose: Boolean, id: String!, targetConfirmations: Float, tokensPerVByte: Float): OpenOrCloseChannel!
+  confirmChainSend(dry_run: Boolean = false, id: String!): ChainSendResult!
   confirmCoinControlChannel(pending_channel_id: String!): CoinControlChannelResult!
   confirmFeeBump(dry_run: Boolean = false, id: String!): FeeBumpResult!
   createAddress(type: String! = "p2tr"): String!
@@ -843,6 +918,7 @@ type Mutation {
   createInvoice(amount: Float!, description: String, includePrivate: Boolean, secondsUntil: Float): CreateInvoice!
   createMacaroon(permissions: NetworkInfoInput!): CreateMacaroon!
   createOffer(input: CreateOfferInput!): CreateOfferResult!
+  createWalletReturnAddress: WalletAddress!
   deleteTelegramAlerts: Boolean!
   executeTrade(input: ExecuteTradeInput!): ExecuteTradeResult!
   fetchLnUrl(url: String!): LnUrlRequest!
@@ -866,6 +942,7 @@ type Mutation {
     """Amount in sats, required when the offer sets none"""
     tokens: Float
   ): PayOfferResult!
+  prepareChainSend(input: ChainSendInput!): ChainSendProposal!
   prepareCoinControlChannel(input: PrepareCoinControlChannelInput!): CoinControlChannelProposal!
   prepareFeeBump(
     fee_rate: Float!
@@ -881,6 +958,7 @@ type Mutation {
   saveTelegramAlerts(input: TelegramAlertsInput!): TelegramAlertsConfig!
   sendToAddress(address: String!, fee: Float, sendAll: Boolean, target: Float, tokens: Float): ChainAddressSend!
   setOfferActive(active: Boolean!, offer_id: String!): Boolean!
+  setWalletSettings(input: WalletSettingsInput!): WalletSettings!
   simulateAutomation(module: String!): [AutomationLogEntry!]!
   spliceChannel(input: SpliceInput!): SpliceResult!
   taproot_assets: TaprootAssetsMutations!
@@ -1339,6 +1417,7 @@ type Query {
   getTwofaSecret: TwofaResult!
   getUtxos: [Utxo!]!
   getWalletInfo: Wallet!
+  getWalletSettings: WalletSettings!
   lightning: LightningQueries!
   node: CurrentNode!
   public: PublicQueries!
@@ -1425,6 +1504,11 @@ type SpliceEstimate {
   """Amount used: the one asked for or the maximum"""
   amount: Float!
   anchor_reserve: Float!
+
+  """
+  p2wpkh or p2tr: the change type the node says it will use; null when the node can not be told (Lightning Fork up to .24.9 always uses P2WPKH)
+  """
+  change_type: String
   destination_is_ours: Boolean!
 
   """Splice transaction fee, all paid by this node"""
@@ -1549,6 +1633,11 @@ type SpliceResult {
   """
   timed_out: Boolean!
   txid: String
+
+  """
+  Outputs of the splice transaction that go to this wallet (change of a splice in, or funds moved out to it)
+  """
+  wallet_outputs: [SpliceWalletOutput!]
 }
 
 type SpliceStatus {
@@ -1588,6 +1677,13 @@ type SpliceTxDetails {
 
   """pending, locked or the outcome LND gives"""
   state: String!
+}
+
+type SpliceWalletOutput {
+  address: String!
+  tokens: Float!
+  type: String
+  vout: Int!
 }
 
 type SuperMacaroon {
@@ -1969,6 +2065,25 @@ type Wallet {
   is_walletrpc_enabled: Boolean!
   is_watchtowerrpc_enabled: Boolean!
   is_wtclientrpc_enabled: Boolean!
+}
+
+type WalletAddress {
+  address: String!
+
+  """p2wpkh or p2tr"""
+  type: String!
+}
+
+type WalletSettings {
+  """
+  Address type of the change of every transaction ThunderHub builds: p2wpkh (default) or p2tr
+  """
+  change_type: String!
+}
+
+input WalletSettingsInput {
+  """p2wpkh or p2tr"""
+  change_type: String
 }
 
 type WithdrawRequest {

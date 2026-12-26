@@ -10,6 +10,12 @@ export const SPLICE_CHANNEL = gql`
       reason
       reason_from_peer
       timed_out
+      wallet_outputs {
+        address
+        type
+        tokens
+        vout
+      }
     }
   }
 `;

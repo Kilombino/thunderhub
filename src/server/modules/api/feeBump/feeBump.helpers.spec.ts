@@ -68,6 +68,20 @@ describe('feeBump helpers', () => {
     expect(plan.child_output).toBe(2_000_000 - plan.child_fee);
   });
 
+  it('sizes a P2WPKH child output at 31 vB', () => {
+    const plan = planCpfp({
+      parentVsize: 501,
+      parentFee: 500,
+      inputValue: 2_000_000,
+      inputFormat: 'p2tr',
+      targetRate: 1.5,
+      outputVbytes: 31,
+    });
+    // ceil(10.5 + 57.75 + 31) = 100 vB, plus 1 of margin
+    expect(plan.child_vsize).toBe(101);
+    expect(plan.package_rate).toBeGreaterThanOrEqual(1.5);
+  });
+
   it('refuses a target at or below what the parent already pays', () => {
     expect(() =>
       planCpfp({

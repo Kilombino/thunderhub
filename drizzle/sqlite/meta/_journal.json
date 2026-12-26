@@ -64,6 +64,13 @@
       "when": 1797310000000,
       "tag": "0008_automation_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797320000000,
+      "tag": "0009_wallet_settings",
+      "breakpoints": true
     }
   ]
 }
