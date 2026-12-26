@@ -6,6 +6,7 @@ import { sortBy } from 'lodash';
 import {
   ChainAddressSend,
   ChainFeeBump,
+  ChainSendEstimate,
   ChainSendInput,
   ChainSendProposal,
   ChainSendResult,
@@ -202,6 +203,15 @@ export class ChainResolver {
    * address of the type in the wallet settings) are shown first; nothing
    * is signed until confirmChainSend.
    */
+  /** The fee and change a send would have, without leasing anything. */
+  @Query(() => ChainSendEstimate)
+  async estimateChainSend(
+    @CurrentUser() { id }: UserId,
+    @Args('input') input: ChainSendInput
+  ) {
+    return this.chainSendService.estimate(id, input);
+  }
+
   @Mutation(() => ChainSendProposal)
   async prepareChainSend(
     @CurrentUser() { id }: UserId,

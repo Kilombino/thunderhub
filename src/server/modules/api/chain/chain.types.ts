@@ -185,3 +185,27 @@ export class ChainSendResult {
   @Field({ nullable: true })
   transaction?: string;
 }
+
+@ObjectType()
+export class ChainSendEstimate {
+  @Field({ description: 'Sats that arrive (send all: everything minus fee)' })
+  amount: number;
+  @Field({
+    description: 'Fee the send would pay, as prepareChainSend builds it',
+  })
+  fee: number;
+  @Field(() => Int)
+  vsize: number;
+  @Field(() => Float)
+  fee_rate: number;
+  @Field(() => Float)
+  requested_fee_rate: number;
+  @Field(() => Int)
+  inputs: number;
+  @Field()
+  change: number;
+  @Field({ nullable: true })
+  change_type?: string;
+  @Field()
+  reserve: number;
+}

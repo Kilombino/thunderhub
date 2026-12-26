@@ -26,9 +26,11 @@ import { PayRequest } from '../../../../graphql/types';
 import { LnPay } from '../lnurl/LnPay';
 import { Price, getPrice } from '../../../../components/price/Price';
 import {
+  ChainSendFeeHint,
   ChainSendReview,
   chainSendInput,
   useChainSend,
+  useChainSendEstimate,
 } from '@/components/chainChange/ChainSendReview';
 import { useBitcoinFees } from '../../../../hooks/UseBitcoinFees';
 import { useConfigState } from '../../../../context/ConfigContext';
@@ -436,9 +438,7 @@ const OnchainSendStep = ({
   onClose: () => void;
 }) => {
   const { fast, halfHour, hour, minimum, dontShow } = useBitcoinFees();
-  const { currency, displayValues, fetchFees } = useConfigState();
-  const priceContext = usePriceState();
-  const format = getPrice(currency, displayValues, priceContext);
+  const { fetchFees } = useConfigState();
 
   const [address, setAddress] = useState('');
   const [tokens, setTokens] = useState(0);
@@ -458,10 +458,21 @@ const OnchainSendStep = ({
     }
   }, [type, amount, fast]);
 
+  // What the send would really pay (the builder's own estimate), not a
+  // guess at a typical size.
+  const feeHint = useChainSendEstimate(
+    { address, sendAll, tokens, type, amount },
+    canSend
+  );
   const feeEstimate = () => {
     if (type === 'target')
-      return <>(~{t('wallet.sendOnChain.blocksCount', { count: amount })})</>;
-    return <>(~{format({ amount: amount * 223 })})</>;
+      return (
+        <>
+          (~{t('wallet.sendOnChain.blocksCount', { count: amount })}){' '}
+          <ChainSendFeeHint hint={feeHint} />
+        </>
+      );
+    return <ChainSendFeeHint hint={feeHint} />;
   };
 
   const feeSpeeds = [

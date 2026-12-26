@@ -35,7 +35,11 @@ import {
   spentByPending,
   withoutSpent,
 } from './chainSend.helpers';
-import { ChainSendInput, ChainSendProposal } from './chain.types';
+import {
+  ChainSendEstimate,
+  ChainSendInput,
+  ChainSendProposal,
+} from './chain.types';
 
 const SESSION_TTL_MS = 5 * 60 * 1000;
 
@@ -94,10 +98,11 @@ export class ChainSendService implements OnModuleDestroy {
     return withoutSpent(utxos, hidden);
   }
 
-  async prepare(
-    accountId: string,
-    input: ChainSendInput
-  ): Promise<ChainSendProposal> {
+  /**
+   * The send the input describes, worked out the way prepare signs it:
+   * coins, fee and change. Nothing is leased and no address is made.
+   */
+  private async plan(accountId: string, input: ChainSendInput) {
     const lnd = this.nodeService.getAuthenticatedLnd(accountId);
     const address = (input.address || '').trim();
     const destScript = addressScript(address);
@@ -159,6 +164,54 @@ export class ChainSendService implements OnModuleDestroy {
         reserve,
       });
     }
+    return {
+      lnd,
+      address,
+      destScript,
+      destType,
+      rate,
+      changeType,
+      reserve,
+      plan,
+    };
+  }
+
+  /** What prepare would pay, for the form: fee, size, change. */
+  async estimate(
+    accountId: string,
+    input: ChainSendInput
+  ): Promise<ChainSendEstimate> {
+    const { plan, rate, changeType, reserve } = await this.plan(
+      accountId,
+      input
+    );
+    return {
+      amount: plan.amount,
+      fee: plan.fee,
+      vsize: plan.vsize,
+      fee_rate: plan.fee_rate,
+      requested_fee_rate: rate,
+      inputs: plan.inputs.length,
+      change: plan.change,
+      change_type: plan.change ? changeType : undefined,
+      reserve,
+    };
+  }
+
+  async prepare(
+    accountId: string,
+    input: ChainSendInput
+  ): Promise<ChainSendProposal> {
+    const {
+      lnd,
+      address,
+      destScript,
+      destType,
+      rate,
+      changeType,
+      reserve,
+      plan,
+    } = await this.plan(accountId, input);
 
     const locks: Lock[] = [];
     try {

@@ -1,10 +1,11 @@
-import { FC, useState } from 'react';
+import { FC, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   useCancelChainSendMutation,
   useConfirmChainSendMutation,
+  useEstimateChainSendQuery,
   usePrepareChainSendMutation,
 } from '@/graphql/mutations/__generated__/chainSend.generated';
 import { ChainSendInput } from '@/graphql/types';
@@ -151,3 +152,50 @@ export const chainSendInput = ({
     ? { target_confirmations: Math.round(amount) }
     : { fee_rate: amount }),
 });
+
+/**
+ * The fee the form's send would pay, asked of the server (the same
+ * planning prepareChainSend signs, nothing leased), a moment after the
+ * form stops changing. Null while incomplete or when it can't be built.
+ */
+export const useChainSendEstimate = (
+  form: Parameters<typeof chainSendInput>[0],
+  ready: boolean
+) => {
+  const input = ready ? chainSendInput(form) : null;
+  const key = input ? JSON.stringify(input) : '';
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(key), 500);
+    return () => clearTimeout(timer);
+  }, [key]);
+  const { data, loading, error } = useEstimateChainSendQuery({
+    variables: { input: debounced ? JSON.parse(debounced) : null },
+    skip: !debounced,
+    fetchPolicy: 'network-only',
+  });
+  if (!key || key !== debounced) return { estimate: null, pending: !!key };
+  return {
+    estimate: error ? null : data?.estimateChainSend || null,
+    pending: loading,
+    error: error ? getErrorContent(error) : null,
+  };
+};
+
+/** "(~231 sats · 1.51 sat/vB)" next to the fee field. */
+export const ChainSendFeeHint: FC<{
+  hint: ReturnType<typeof useChainSendEstimate>;
+}> = ({ hint }) => {
+  if (hint.pending) return <>(…)</>;
+  if (!hint.estimate) return null;
+  return (
+    <span data-testid="send-fee-estimate">
+      (~
+      {t('change.send.feeHint', {
+        fee: n(hint.estimate.fee),
+        rate: hint.estimate.fee_rate,
+      })}
+      )
+    </span>
+  );
+};

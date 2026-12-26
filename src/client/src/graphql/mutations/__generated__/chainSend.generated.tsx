@@ -57,6 +57,26 @@ export type CancelChainSendMutation = {
   cancelChainSend: boolean;
 };
 
+export type EstimateChainSendQueryVariables = Types.Exact<{
+  input: Types.ChainSendInput;
+}>;
+
+export type EstimateChainSendQuery = {
+  __typename?: 'Query';
+  estimateChainSend: {
+    __typename?: 'ChainSendEstimate';
+    amount: number;
+    fee: number;
+    vsize: number;
+    fee_rate: number;
+    requested_fee_rate: number;
+    inputs: number;
+    change: number;
+    change_type?: string | null;
+    reserve: number;
+  };
+};
+
 export const PrepareChainSendDocument = gql`
   mutation PrepareChainSend($input: ChainSendInput!) {
     prepareChainSend(input: $input) {
@@ -224,4 +244,115 @@ export type CancelChainSendMutationResult =
 export type CancelChainSendMutationOptions = Apollo.BaseMutationOptions<
   CancelChainSendMutation,
   CancelChainSendMutationVariables
+>;
+export const EstimateChainSendDocument = gql`
+  query EstimateChainSend($input: ChainSendInput!) {
+    estimateChainSend(input: $input) {
+      amount
+      fee
+      vsize
+      fee_rate
+      requested_fee_rate
+      inputs
+      change
+      change_type
+      reserve
+    }
+  }
+`;
+
+/**
+ * __useEstimateChainSendQuery__
+ *
+ * To run a query within a React component, call `useEstimateChainSendQuery` and pass it any options that fit your needs.
+ * When your component renders, `useEstimateChainSendQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useEstimateChainSendQuery({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useEstimateChainSendQuery(
+  baseOptions: Apollo.QueryHookOptions<
+    EstimateChainSendQuery,
+    EstimateChainSendQueryVariables
+  > &
+    (
+      | { variables: EstimateChainSendQueryVariables; skip?: boolean }
+      | { skip: boolean }
+    )
+) {
+  const options = { ...defaultOptions, ...baseOptions };
+  return Apollo.useQuery<
+    EstimateChainSendQuery,
+    EstimateChainSendQueryVariables
+  >(EstimateChainSendDocument, options);
+}
+export function useEstimateChainSendLazyQuery(
+  baseOptions?: Apollo.LazyQueryHookOptions<
+    EstimateChainSendQuery,
+    EstimateChainSendQueryVariables
+  >
+) {
+  const options = { ...defaultOptions, ...baseOptions };
+  return Apollo.useLazyQuery<
+    EstimateChainSendQuery,
+    EstimateChainSendQueryVariables
+  >(EstimateChainSendDocument, options);
+}
+// @ts-ignore
+export function useEstimateChainSendSuspenseQuery(
+  baseOptions?: Apollo.SuspenseQueryHookOptions<
+    EstimateChainSendQuery,
+    EstimateChainSendQueryVariables
+  >
+): Apollo.UseSuspenseQueryResult<
+  EstimateChainSendQuery,
+  EstimateChainSendQueryVariables
+>;
+export function useEstimateChainSendSuspenseQuery(
+  baseOptions?:
+    | Apollo.SkipToken
+    | Apollo.SuspenseQueryHookOptions<
+        EstimateChainSendQuery,
+        EstimateChainSendQueryVariables
+      >
+): Apollo.UseSuspenseQueryResult<
+  EstimateChainSendQuery | undefined,
+  EstimateChainSendQueryVariables
+>;
+export function useEstimateChainSendSuspenseQuery(
+  baseOptions?:
+    | Apollo.SkipToken
+    | Apollo.SuspenseQueryHookOptions<
+        EstimateChainSendQuery,
+        EstimateChainSendQueryVariables
+      >
+) {
+  const options =
+    baseOptions === Apollo.skipToken
+      ? baseOptions
+      : { ...defaultOptions, ...baseOptions };
+  return Apollo.useSuspenseQuery<
+    EstimateChainSendQuery,
+    EstimateChainSendQueryVariables
+  >(EstimateChainSendDocument, options);
+}
+export type EstimateChainSendQueryHookResult = ReturnType<
+  typeof useEstimateChainSendQuery
+>;
+export type EstimateChainSendLazyQueryHookResult = ReturnType<
+  typeof useEstimateChainSendLazyQuery
+>;
+export type EstimateChainSendSuspenseQueryHookResult = ReturnType<
+  typeof useEstimateChainSendSuspenseQuery
+>;
+export type EstimateChainSendQueryResult = Apollo.QueryResult<
+  EstimateChainSendQuery,
+  EstimateChainSendQueryVariables
 >;

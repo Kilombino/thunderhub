@@ -1,17 +1,18 @@
 import { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import {
+  ChainSendFeeHint,
   ChainSendReview,
   chainSendInput,
   useChainSend,
+  useChainSendEstimate,
 } from '@/components/chainChange/ChainSendReview';
 import { useBitcoinFees } from '../../../../hooks/UseBitcoinFees';
-import { Price, getPrice } from '../../../../components/price/Price';
+import { Price } from '../../../../components/price/Price';
 import { useConfigState } from '../../../../context/ConfigContext';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Loader2 } from 'lucide-react';
-import { usePriceState } from '../../../../context/PriceContext';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -20,9 +21,7 @@ import { useTranslation } from '@/i18n';
 export const SendOnChainCard = ({ setOpen }: { setOpen: () => void }) => {
   const { t } = useTranslation();
   const { fast, halfHour, hour, minimum, dontShow } = useBitcoinFees();
-  const { currency, displayValues, fetchFees } = useConfigState();
-  const priceContext = usePriceState();
-  const format = getPrice(currency, displayValues, priceContext);
+  const { fetchFees } = useConfigState();
 
   const [address, setAddress] = useState('');
   const [tokens, setTokens] = useState(0);
@@ -42,11 +41,21 @@ export const SendOnChainCard = ({ setOpen }: { setOpen: () => void }) => {
     }
   }, [type, amount, fast]);
 
+  // What the send would really pay (the builder's own estimate), not a
+  // guess at a typical size.
+  const feeHint = useChainSendEstimate(
+    { address, sendAll, tokens, type, amount },
+    canSend
+  );
   const feeEstimate = () => {
-    if (type === 'target') {
-      return <>(~{t('wallet.sendOnChain.blocksCount', { count: amount })})</>;
-    }
-    return <>(~{format({ amount: amount * 223 })})</>;
+    if (type === 'target')
+      return (
+        <>
+          (~{t('wallet.sendOnChain.blocksCount', { count: amount })}){' '}
+          <ChainSendFeeHint hint={feeHint} />
+        </>
+      );
+    return <ChainSendFeeHint hint={feeHint} />;
   };
 
   // Deduplicate fee speeds

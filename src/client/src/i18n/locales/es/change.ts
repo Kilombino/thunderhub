@@ -26,6 +26,7 @@ export const change = {
     destination: 'Destino',
     amount: 'Importe',
     fee: 'Comisión',
+    feeHint: '{fee} sats · {rate} sat/vB',
     feeDetail: '{fee} sats · {rate} sat/vB · {vsize} vB',
     inputs: 'Monedas que se gastan',
     inputsDetail: '{count} · {total} sats',

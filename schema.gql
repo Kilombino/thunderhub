@@ -324,6 +324,21 @@ type ChainFeeBump {
   transaction_vout: Int!
 }
 
+type ChainSendEstimate {
+  """Sats that arrive (send all: everything minus fee)"""
+  amount: Float!
+  change: Float!
+  change_type: String
+
+  """Fee the send would pay, as prepareChainSend builds it"""
+  fee: Float!
+  fee_rate: Float!
+  inputs: Int!
+  requested_fee_rate: Float!
+  reserve: Float!
+  vsize: Int!
+}
+
 input ChainSendInput {
   address: String!
 
@@ -1368,6 +1383,7 @@ type PublicQueries {
 
 type Query {
   decodeBolt12(bolt12: String!): DecodedBolt12!
+  estimateChainSend(input: ChainSendInput!): ChainSendEstimate!
   estimatePaymentFees(request: String!): [PaymentFeeEstimate!]!
   estimateSplice(input: SpliceInput!): SpliceEstimate!
   getAccount: ServerAccount!

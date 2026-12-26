@@ -351,6 +351,21 @@ export type ChainFeeBump = {
   transaction_vout: Scalars['Int']['output'];
 };
 
+export type ChainSendEstimate = {
+  __typename?: 'ChainSendEstimate';
+  /** Sats that arrive (send all: everything minus fee) */
+  amount: Scalars['Float']['output'];
+  change: Scalars['Float']['output'];
+  change_type?: Maybe<Scalars['String']['output']>;
+  /** Fee the send would pay, as prepareChainSend builds it */
+  fee: Scalars['Float']['output'];
+  fee_rate: Scalars['Float']['output'];
+  inputs: Scalars['Int']['output'];
+  requested_fee_rate: Scalars['Float']['output'];
+  reserve: Scalars['Float']['output'];
+  vsize: Scalars['Int']['output'];
+};
+
 export type ChainSendInput = {
   address: Scalars['String']['input'];
   /** Fee rate in sat/vB, decimals allowed */
@@ -1630,6 +1645,7 @@ export type PublicQueries = {
 export type Query = {
   __typename?: 'Query';
   decodeBolt12: DecodedBolt12;
+  estimateChainSend: ChainSendEstimate;
   estimatePaymentFees: Array<PaymentFeeEstimate>;
   estimateSplice: SpliceEstimate;
   getAccount: ServerAccount;
@@ -1692,6 +1708,10 @@ export type Query = {
 
 export type QueryDecodeBolt12Args = {
   bolt12: Scalars['String']['input'];
+};
+
+export type QueryEstimateChainSendArgs = {
+  input: ChainSendInput;
 };
 
 export type QueryEstimatePaymentFeesArgs = {

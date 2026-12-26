@@ -41,3 +41,19 @@ export const CANCEL_CHAIN_SEND = gql`
     cancelChainSend(id: $id)
   }
 `;
+
+export const ESTIMATE_CHAIN_SEND = gql`
+  query EstimateChainSend($input: ChainSendInput!) {
+    estimateChainSend(input: $input) {
+      amount
+      fee
+      vsize
+      fee_rate
+      requested_fee_rate
+      inputs
+      change
+      change_type
+      reserve
+    }
+  }
+`;
