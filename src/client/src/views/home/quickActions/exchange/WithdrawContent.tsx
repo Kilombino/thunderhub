@@ -74,7 +74,7 @@ export const WithdrawModal = ({
   closeWithdraw: () => void;
 }) => (
   <Dialog open={modalOpen} onOpenChange={open => !open && closeWithdraw()}>
-    <DialogContent className="sm:max-w-md">
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
       <DialogHeader>
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500/10">

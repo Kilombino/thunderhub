@@ -1,4 +1,4 @@
-import { FC, useEffect, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -69,83 +69,97 @@ export const ChainSendReview: FC<{
   sending: boolean;
   onBack: () => void;
   onSend: () => void;
-}> = ({ proposal: p, sending, onBack, onSend }) => (
-  <div className="flex flex-col gap-2" data-testid="chain-send-review">
-    <span className="text-sm font-medium">{t('change.send.reviewTitle')}</span>
-    <div className="divide-y divide-border rounded border border-border text-xs">
-      <ReviewRow label={t('change.send.destination')}>
-        <FullAddress address={p.address} type={p.address_type} />
-      </ReviewRow>
-      <ReviewRow label={t('change.send.amount')}>
-        <span className="font-mono font-medium">{n(p.amount)} sats</span>
-      </ReviewRow>
-      <ReviewRow label={t('change.send.fee')}>
-        <span className="font-mono">
-          {t('change.send.feeDetail', {
-            fee: n(p.fee),
-            rate: p.fee_rate,
-            vsize: p.vsize,
-          })}
-        </span>
-      </ReviewRow>
-      <ReviewRow label={t('change.send.inputs')}>
-        <span className="flex flex-col items-start gap-0.5 font-mono sm:items-end">
-          <span>
-            {t('change.send.inputsDetail', {
-              count: p.inputs.length,
-              total: n(p.input_total),
+}> = ({ proposal: p, sending, onBack, onSend }) => {
+  // The review can open below a long form (the coin list): bring it and
+  // its buttons into view once.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'end' });
+  }, [p.id]);
+  return (
+    <div
+      className="flex flex-col gap-2"
+      data-testid="chain-send-review"
+      ref={ref}
+    >
+      <span className="text-sm font-medium">
+        {t('change.send.reviewTitle')}
+      </span>
+      <div className="divide-y divide-border rounded border border-border text-xs">
+        <ReviewRow label={t('change.send.destination')}>
+          <FullAddress address={p.address} type={p.address_type} />
+        </ReviewRow>
+        <ReviewRow label={t('change.send.amount')}>
+          <span className="font-mono font-medium">{n(p.amount)} sats</span>
+        </ReviewRow>
+        <ReviewRow label={t('change.send.fee')}>
+          <span className="font-mono">
+            {t('change.send.feeDetail', {
+              fee: n(p.fee),
+              rate: p.fee_rate,
+              vsize: p.vsize,
             })}
           </span>
-          {p.inputs.map(i => (
-            <span
-              key={`${i.transaction_id}:${i.transaction_vout}`}
-              className="text-[10px] text-muted-foreground"
-              data-review-coin={`${i.transaction_id}:${i.transaction_vout}`}
-            >
-              {i.transaction_id.slice(0, 8)}…{i.transaction_id.slice(-8)}:
-              {i.transaction_vout} · {n(i.tokens)}
+        </ReviewRow>
+        <ReviewRow label={t('change.send.inputs')}>
+          <span className="flex flex-col items-start gap-0.5 font-mono sm:items-end">
+            <span>
+              {t('change.send.inputsDetail', {
+                count: p.inputs.length,
+                total: n(p.input_total),
+              })}
             </span>
-          ))}
-        </span>
-      </ReviewRow>
-      <ChangeRow
-        address={p.change_address}
-        type={p.change_type}
-        tokens={p.change}
-      />
-    </div>
-    {p.reserve > 0 && (
+            {p.inputs.map(i => (
+              <span
+                key={`${i.transaction_id}:${i.transaction_vout}`}
+                className="text-[10px] text-muted-foreground"
+                data-review-coin={`${i.transaction_id}:${i.transaction_vout}`}
+              >
+                {i.transaction_id.slice(0, 8)}…{i.transaction_id.slice(-8)}:
+                {i.transaction_vout} · {n(i.tokens)}
+              </span>
+            ))}
+          </span>
+        </ReviewRow>
+        <ChangeRow
+          address={p.change_address}
+          type={p.change_type}
+          tokens={p.change}
+        />
+      </div>
+      {p.reserve > 0 && (
+        <p className="text-[11px] text-muted-foreground">
+          {t('change.send.reserve', { reserve: n(p.reserve) })}
+        </p>
+      )}
+      {p.fee_rate < 1 && (
+        <p className="text-[11px] text-orange-600 dark:text-orange-400">
+          {t('change.send.lowRate')}
+        </p>
+      )}
       <p className="text-[11px] text-muted-foreground">
-        {t('change.send.reserve', { reserve: n(p.reserve) })}
+        {t('change.send.expires')}
       </p>
-    )}
-    {p.fee_rate < 1 && (
-      <p className="text-[11px] text-orange-600 dark:text-orange-400">
-        {t('change.send.lowRate')}
-      </p>
-    )}
-    <p className="text-[11px] text-muted-foreground">
-      {t('change.send.expires')}
-    </p>
-    <div className="flex gap-2">
-      <Button
-        variant="outline"
-        className="flex-1"
-        disabled={sending}
-        onClick={onBack}
-      >
-        {t('common.cancel')}
-      </Button>
-      <Button className="flex-1" disabled={sending} onClick={onSend}>
-        {sending ? (
-          <Loader2 className="animate-spin" size={16} />
-        ) : (
-          t('change.send.confirm')
-        )}
-      </Button>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          className="flex-1"
+          disabled={sending}
+          onClick={onBack}
+        >
+          {t('common.cancel')}
+        </Button>
+        <Button className="flex-1" disabled={sending} onClick={onSend}>
+          {sending ? (
+            <Loader2 className="animate-spin" size={16} />
+          ) : (
+            t('change.send.confirm')
+          )}
+        </Button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /**
  * The fee the form's send would pay, asked of the server (the same
