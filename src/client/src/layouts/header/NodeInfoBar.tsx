@@ -177,7 +177,7 @@ export const NodeInfoBar = () => {
       </div>
 
       {/* Stats — centered in remaining space */}
-      <div className="flex items-center justify-center flex-1 flex-wrap gap-3">
+      <div className="flex items-center justify-center flex-1 flex-wrap gap-x-2 gap-y-1">
         {/* Total balance */}
         <div className={pill}>
           <Wallet size={11} className="text-muted-foreground/60" />
@@ -205,7 +205,7 @@ export const NodeInfoBar = () => {
               >
                 <ArrowUp size={10} className="text-orange-500" />
                 <span className="sr-only">{t('nav.bar.outbound')}</span>
-                <Price amount={totalLightning} />
+                <Price amount={totalLightning} noUnit={true} />
               </span>
             </TooltipTrigger>
             <TooltipContent>
@@ -220,7 +220,7 @@ export const NodeInfoBar = () => {
               >
                 <ArrowDown size={10} className="text-green-500" />
                 <span className="sr-only">{t('nav.bar.inbound')}</span>
-                <Price amount={String(lightning.inbound || 0)} />
+                <Price amount={String(lightning.inbound || 0)} noUnit={true} />
               </span>
             </TooltipTrigger>
             <TooltipContent>
@@ -261,13 +261,8 @@ export const NodeInfoBar = () => {
                         : 'text-muted-foreground/60'
                     }
                   />
-                  <span className={label}>{t('htlcs.header')}</span>
+                  <span className="sr-only">{t('htlcs.header')}</span>
                   <span className={value}>{lightning.htlc_count || 0}</span>
-                  {!!lightning.htlc_count && (
-                    <span className="text-muted-foreground/70 text-[10px] inline-flex items-center gap-0.5">
-                      <Price amount={String(lightning.htlc_tokens || 0)} />
-                    </span>
-                  )}
                 </div>
               </Link>
             </span>
@@ -294,31 +289,37 @@ export const NodeInfoBar = () => {
           <span className={value}>
             <Price amount={totalChain} />
           </span>
-          {chainPending > 0 && (
+          {Number(onchain.pending) > 0 && (
             <span className="text-muted-foreground/50 text-[10px] inline-flex items-center gap-0.5">
-              +<Price amount={String(onchain.pending)} /> {t('nav.bar.pending')}
+              +<Price amount={String(onchain.pending)} noUnit={true} />{' '}
+              {t('nav.bar.pending')}
             </span>
           )}
         </div>
 
         <div className={separator} />
 
-        {/* Channels */}
-        <div className={pill}>
-          <Radio size={11} className="text-emerald-500" />
-          <span className={label}>{t('nav.bar.channels')}</span>
-          <span className={value}>{activeChannelCount}</span>
-          {pendingChannelCount > 0 && (
-            <span className="text-muted-foreground/50 text-[10px]">
-              {t('nav.bar.pendingCount', { count: pendingChannelCount })}
-            </span>
-          )}
-          {closedChannelCount > 0 && (
-            <span className="text-muted-foreground/50 text-[10px]">
-              {t('nav.bar.closedCount', { count: closedChannelCount })}
-            </span>
-          )}
-        </div>
+        {/* Channels: pending and closed counts in the tooltip */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className={pill} data-testid="bar-channels">
+              <Radio size={11} className="text-emerald-500" />
+              <span className={label}>{t('nav.bar.channels')}</span>
+              <span className={value}>{activeChannelCount}</span>
+              {pendingChannelCount > 0 && (
+                <span className="text-muted-foreground/50 text-[10px]">
+                  +{pendingChannelCount}
+                </span>
+              )}
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            {[
+              t('nav.bar.pendingCount', { count: pendingChannelCount }),
+              t('nav.bar.closedCount', { count: closedChannelCount }),
+            ].join(' · ')}
+          </TooltipContent>
+        </Tooltip>
 
         {/* Peers */}
         <div className={pill}>
